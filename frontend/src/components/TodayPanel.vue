@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { BusinessSignal } from "../services/api";
-const props=defineProps<{signals:BusinessSignal[];dataStatus:Array<{kind:string;label:string}>;loading:boolean;error:string}>();
+const props=defineProps<{signals:BusinessSignal[];dataStatus:Array<{kind:string;label:string}>;newThisWeek:number;loading:boolean;error:string}>();
 const emit=defineEmits<{openTasks:[]}>();
 const actions=computed(()=>props.signals.filter(s=>s.status==="new"||s.status==="in_progress").sort((a,b)=>b.significance-a.significance).slice(0,5));
 const upcoming=computed(()=>props.signals.filter(s=>s.due_at&&s.status!=="completed"&&s.status!=="not_relevant").sort((a,b)=>new Date(a.due_at!).getTime()-new Date(b.due_at!).getTime()).slice(0,5));
@@ -12,7 +12,7 @@ function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdow
 </script>
 <template>
 <section class="owner-section today-panel">
-  <div class="owner-section-heading"><div><p class="eyebrow">РАБОЧИЙ ДЕНЬ</p><h2>Сегодня</h2><p class="muted">До пяти наиболее значимых сигналов и ближайшие сроки по выбранному бизнесу.</p></div><button class="secondary-button" @click="emit('openTasks')">Все задачи и сроки</button></div>
+  <div class="owner-section-heading"><div><p class="eyebrow">РАБОЧИЙ ДЕНЬ</p><h2>Сегодня</h2><p class="muted">До пяти наиболее значимых сигналов и ближайшие сроки по выбранному бизнесу.</p><span class="today-week-count">Новых сигналов за неделю: {{newThisWeek}}</span></div><button class="secondary-button" @click="emit('openTasks')">Все задачи и сроки</button></div>
   <div v-if="dataStatus.length" class="panel today-data-status"><strong>Состояние данных</strong><p v-for="item in dataStatus" :key="item.kind">{{item.label}}</p></div>
   <div v-if="loading" class="panel muted loading-state">Собираем актуальные сигналы…</div>
   <p v-else-if="error" class="error">{{error}}</p>
@@ -44,7 +44,7 @@ function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdow
 .today-panel{display:grid;gap:14px}
 .today-panel .owner-section-heading{align-items:flex-start}
 .today-panel h2{margin:0;font-size:22px}
-.today-panel .owner-section-heading p:not(.eyebrow){margin:5px 0 0;font-size:12px}
+.today-panel .owner-section-heading p:not(.eyebrow){margin:5px 0 0;font-size:12px}.today-week-count{display:inline-block;margin-top:7px;color:var(--muted);font-size:11px}
 .today-data-status{padding:14px 16px;border-left:3px solid var(--muted)}
 .today-data-status p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
 .today-actions{display:grid;gap:10px}
