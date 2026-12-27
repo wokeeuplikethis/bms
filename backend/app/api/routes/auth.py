@@ -123,7 +123,7 @@ def start_impersonation(
     )
 
 
-@router.post("/impersonate/stop", response_model=AuthResponse)
+@router.post("/impersonation/stop", response_model=AuthResponse)
 def stop_impersonation(
     context: tuple[User, UserSession] = Depends(get_current_session),
     _csrf_user=Depends(require_csrf),
