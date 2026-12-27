@@ -1,0 +1,65 @@
+name: Sync official OKTMO catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/sync_oktmo.py"
+      - "backend/app/services/oktmo_import.py"
+      - ".github/workflows/sync-oktmo.yml"
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oktmo-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install official Russian TLS trust chain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt \
+            -o /tmp/russian_trusted_root_ca.crt
+          curl --fail --location --silent --show-error \
+            https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt \
+            -o /tmp/russian_trusted_sub_ca.crt
+          root_sha="$(openssl x509 -in /tmp/russian_trusted_root_ca.crt -outform DER | sha256sum | cut -d' ' -f1)"
+          sub_sha="$(openssl x509 -in /tmp/russian_trusted_sub_ca.crt -outform DER | sha256sum | cut -d' ' -f1)"
+          test "$root_sha" = "d26d2d0231b7c39f92cc738512ba54103519e4405d68b5bd703e9788ca8ecf31"
+          test "$sub_sha" = "bbbde2103e790b999ec62bd03cf625a5a2e7c316e10afe6a490eedead8b3fd9b"
+          sudo install -m 0644 /tmp/russian_trusted_root_ca.crt /usr/local/share/ca-certificates/russian-trusted-root-ca.crt
+          sudo install -m 0644 /tmp/russian_trusted_sub_ca.crt /usr/local/share/ca-certificates/russian-trusted-sub-ca.crt
+          sudo update-ca-certificates
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Fetch and validate official Rosstat OKTMO catalog
+        run: python scripts/sync_oktmo.py
+      - name: Commit catalog only when Rosstat publishes a new version
+        run: |
+          if [ -z "$(git status --porcelain --untracked-files=all -- backend/data/oktmo.csv backend/data/oktmo-source.json)" ]; then
+            echo "No catalog changes; no commit or deployment required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/data/oktmo.csv backend/data/oktmo-source.json
+          git commit -m "data: update official OKTMO catalog"
+          git push origin HEAD:main
