@@ -14,10 +14,11 @@ from app.models.business import Business, BusinessOkved
 from app.models.legislation import LawSource, LegalDocument
 from app.models.legal_text import LegalChunk, LegalDocumentVersion, LegalChange
 from app.models.procurement import ProcurementProfile
+from app.models.applicability import ApplicabilityRule
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.schemas.legal_review import LegalChangeVerificationPayload
 from app.services.source_sync import sync_source
-from app.services.business_relevance import match_business_document
+from app.services.applicability import evaluate_document_applicability, persist_applicability_result
 from app.services.audit import record_admin_audit
 from app.models.audit import AdminAuditEvent
 
@@ -127,6 +128,11 @@ def list_business_feed(
         row[0] for row in db.query(BusinessOkved.okved_code)
         .filter(BusinessOkved.business_id == business.id).all()
     ]
+    procurement_profile = db.query(ProcurementProfile).filter(
+        ProcurementProfile.business_id == business.id
+    ).first()
+    rules = db.query(ApplicabilityRule).filter(ApplicabilityRule.is_active.is_(True)).all()
+    rule_version = max((rule.version for rule in rules), default=1)
     rows = db.query(LegalDocument, LawSource.name).join(
         LawSource, LegalDocument.source_id == LawSource.id
     ).filter(
@@ -138,14 +144,13 @@ def list_business_feed(
 
     matched = []
     for document, source_name in rows:
-        relevance = match_business_document(
-            document.title,
-            document.summary,
-            okved_codes,
-            business.tax_regime,
-            business.municipality,
+        relevance = evaluate_document_applicability(
+            business, document, rules,
+            okved_codes=okved_codes,
+            procurement_profile=procurement_profile,
         )
-        if not relevance:
+        persist_applicability_result(db, business.id, document.id, relevance, rule_version)
+        if relevance["status"] not in {"relevant", "possible"} or not relevance["matched_rules"]:
             continue
         matched.append({
             "id": str(document.id),
@@ -158,10 +163,17 @@ def list_business_feed(
             "legal_status": document.legal_status,
             "published_at": document.published_at,
             "first_seen_at": document.first_seen_at,
-            **relevance,
+            "category": relevance["matched_rules"][0]["topic"],
+            "relevance_level": relevance["relevance_level"],
+            "relevance_reason": " ".join(relevance["match_reasons"]) or "Совпадение требует дополнительной проверки.",
+            "applicability_status": relevance["status"],
+            "applicability_label": relevance["status_label"],
+            "missing_fields": relevance["missing_fields"],
+            "matched_rules": relevance["matched_rules"],
+            "score": relevance["score"],
         })
+    db.commit()
     return matched
-
 
 
 @router.get("/business-search/{business_id}")
