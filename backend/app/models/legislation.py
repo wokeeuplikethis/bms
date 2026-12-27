@@ -42,7 +42,7 @@ class LegalDocument(Base):
     content_hash: Mapped[str] = mapped_column(String(64))
     raw_metadata: Mapped[dict] = mapped_column(JSONB, default=dict)
     territory_level: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
-    territory_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    territory_code: Mapped[str | None] = mapped_column(String(32), ForeignKey("territories.code", ondelete="SET NULL"), nullable=True)
     topics: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     legal_forms: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     procurement_law: Mapped[str | None] = mapped_column(String(16), nullable=True)
