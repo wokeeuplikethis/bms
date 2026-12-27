@@ -38,6 +38,7 @@ const emptyProfile = (): ProcurementProfile => ({
   business_id: props.business.id,
   okpd2_codes: [],
   procurement_law: "both",
+  participation_status: "unknown",
   min_amount: null,
   max_amount: null,
   experience_years: null,
@@ -143,6 +144,7 @@ async function saveProcurementProfile() {
     procurement.value = await api.saveProcurementProfile(props.business.id, {
       okpd2_codes: codes,
       procurement_law: procurement.value.procurement_law,
+      participation_status: procurement.value.participation_status,
       min_amount: min,
       max_amount: max,
       experience_years: years,
@@ -520,6 +522,14 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
             <Okpd2Editor v-model="procurement.okpd2_codes" />
           </div>
           <label>Участие в закупках
+            <select v-model="procurement.participation_status">
+              <option value="unknown">Не указано</option>
+              <option value="not_participating">Не участвуем</option>
+              <option value="planning">Планируем участвовать</option>
+              <option value="participating">Участвуем</option>
+            </select>
+          </label>
+          <label>По какому закону планируете участвовать
             <select v-model="procurement.procurement_law">
               <option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option><option value="both">44-ФЗ и 223-ФЗ</option>
             </select>
