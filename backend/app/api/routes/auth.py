@@ -304,8 +304,8 @@ def complete_password_reset(payload: PasswordResetCompleteRequest, response: Res
     if not target or not target.is_active:
         raise HTTPException(status_code=404, detail="Пользователь не найден или отключён")
     target.password_hash = hash_password(payload.password)
-    reset.used_at = now
-    db.query(UserSession).filter(UserSession.user_id == target.id).delete(synchronize_session=False)
+    db.query(PasswordResetToken).filter(PasswordResetToken.user_id == target.id, PasswordResetToken.used_at.is_(None)).update({PasswordResetToken.used_at: now}, synchronize_session=False)
+    db.query(UserSession).filter((UserSession.user_id == target.id) | (UserSession.impersonated_user_id == target.id)).delete(synchronize_session=False)
     db.commit()
     session_token, csrf = create_session(db, target)
     set_session_cookie(response, session_token)
