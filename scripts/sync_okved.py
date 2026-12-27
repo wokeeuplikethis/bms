@@ -20,7 +20,7 @@ FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-20180402T1704\.csv")
 CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
 # Bootstrap file supplied from the Rosstat dataset; it is used only if the page
 # does not expose a resource link. Newer versions discovered on the page win.
-BOOTSTRAP_FILE = "data-20261201T0012-structure-20180402T1704.csv"
+BOOTSTRAP_FILE = "data-20261001T1110-structure-20180402T1704.csv"
 
 
 def fetch(url: str) -> bytes:
