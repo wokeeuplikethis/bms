@@ -19,7 +19,7 @@ the repository, a command-line argument, or a chat message.
 
 ~~~bash
 export DATABASE_URL='[development connection string]'
-BACKUP_DIR=./backups ./scripts/backup_postgres.sh
+BACKUP_DIR=./backups bash scripts/backup_postgres.sh
 ~~~
 
 The script:
@@ -38,7 +38,7 @@ that branch, then run:
 
 ~~~bash
 export DATABASE_URL='[disposable development connection string]'
-RESTORE_TARGET=development CONFIRM_RESTORE=YES ./scripts/restore_postgres.sh ./backups/bms-YYYYMMDDTHHMMSSZ.dump
+RESTORE_TARGET=development CONFIRM_RESTORE=YES bash scripts/restore_postgres.sh ./backups/bms-YYYYMMDDTHHMMSSZ.dump
 ~~~
 
 Restore uses `--clean --if-exists` inside a single transaction and replaces objects in the target
