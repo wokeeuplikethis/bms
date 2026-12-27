@@ -106,6 +106,14 @@ export const api = {
   saveProcurementProfile: (businessId:string,payload:Omit<ProcurementProfile,"business_id">) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`,{method:"PUT",body:JSON.stringify(payload)}),
   procurementNotices: (businessId:string) => request<ProcurementFeed>(`/procurements/businesses/${businessId}/notices`),
   businessRisks: (businessId:string) => request<RiskFeed>("/risks/businesses/"+businessId),
+  downloadWeeklyDigest: async (businessId:string) => {
+    const response = await fetch(API_BASE+"/exports/businesses/"+businessId+"/weekly.csv", { credentials:"include" });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.detail ?? "Не удалось сформировать экспорт");
+    }
+    return response.blob();
+  },
   procurementStatus: () => request<{source:string;access_status:string;connected:boolean;notice_count:number;last_checked_at:string|null;last_success_at:string|null;last_error:string|null;message:string}>(`/procurements/status`),
   searchBusinessLaw: (businessId:string,q:string) => request<BusinessFeedItem[]>(`/legislation/business-search/${businessId}?q=${encodeURIComponent(q)}`),
   searchLegalText: (businessId:string,q:string) => request<LegalChunkSearchResult[]>(`/legislation/business-legal-search/${businessId}?q=${encodeURIComponent(q)}`),
