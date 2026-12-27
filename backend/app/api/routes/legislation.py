@@ -266,9 +266,9 @@ def search_business_legal_text(
             or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= today),
         )
     elif status == "future":
-        base = base.filter(or_(LegalChunk.legal_status == "future", LegalChunk.effective_from > today))
+        base = base.filter(or_(LegalChunk.legal_status == "not_yet_in_force", LegalChunk.effective_from > today))
     elif status == "expired":
-        base = base.filter(or_(LegalChunk.legal_status == "expired", LegalChunk.effective_to < today))
+        base = base.filter(or_(LegalChunk.legal_status == "repealed", LegalChunk.effective_to < today))
     if law == "44_fz":
         base = base.filter(LegalDocument.title.ilike("%44-ФЗ%"))
     elif law == "223_fz":
