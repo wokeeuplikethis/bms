@@ -21,6 +21,7 @@ MANIFEST_PATH = DATA_DIR / "oktmo-source.json"
 FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-[^\s\"'<>]+?\.csv", re.IGNORECASE)
 BOOTSTRAP_FILE = "data-20261001T1110-structure-20260210T1102.csv"
 USER_AGENT = "BMS-OKTMO-Sync/1.0"
+PARSER_VERSION = 2
 
 
 def fetch(url: str) -> bytes:
@@ -59,7 +60,7 @@ def main() -> None:
             old_manifest = {}
     old_stamp_match = FILE_RE.search(old_manifest.get("source_file", ""))
     old_stamp = old_stamp_match.group(1) if old_stamp_match else ""
-    if old_stamp and latest_stamp <= old_stamp and CSV_PATH.exists():
+    if old_stamp and latest_stamp <= old_stamp and CSV_PATH.exists() and old_manifest.get("parser_version") == PARSER_VERSION:
         print(f"ОКТМО уже актуален: {old_manifest.get('source_file')}; изменений нет.")
         return
 
@@ -99,6 +100,7 @@ def main() -> None:
     payload = normalized.getvalue().encode("utf-8")
     manifest = {
         "source": PAGE_URL,
+        "parser_version": PARSER_VERSION,
         "source_file": filename,
         "source_updated": f"{latest_stamp[:4]}-{latest_stamp[4:6]}-{latest_stamp[6:8]}",
         "synced_at": datetime.now(timezone.utc).isoformat(),
