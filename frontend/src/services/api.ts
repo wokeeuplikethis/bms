@@ -83,6 +83,7 @@ export const api = {
   okvedCatalogStatus: () => request<OkvedCatalogStatus>("/okved/catalog-status"),
   searchOkpd2: (q:string,limit=30) => request<Okpd2SearchItem[]>("/okpd2/search?q="+encodeURIComponent(q)+"&limit="+limit),
   okpd2CatalogStatus: () => request<Okpd2CatalogStatus>("/okpd2/catalog-status"),
+  syncOfficialOkpd2: () => request<Okpd2CatalogStatus & {imported:number}>("/okpd2/sync-official",{method:"POST"}),
   uploadOkpd2Catalog: async (file: File) => {
     const headers = new Headers({ "Content-Type": file.type || "text/csv", "X-File-Name": file.name });
     if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
