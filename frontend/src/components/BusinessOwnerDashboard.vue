@@ -357,7 +357,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
             <span class="owner-document-category">{{ item.document_title }}</span>
             <span>{{ item.is_verified ? "Проверено" : "Автоматическое обнаружение" }}</span>
           </div>
-          <h3>{{ changeTitle(item) }} · {{ formatSection(item.section_path) }}</h3>
+          <h3>{{ changeTitle(item) }} · {{ item.previous_section_path ? formatSection(item.previous_section_path) + " → " : "" }}{{ formatSection(item.section_path) }}</h3>
           <p class="owner-document-summary">{{ changeExplanation(item) }}</p>
           <div class="owner-change-impact">
             <strong>Что это означает для бизнеса</strong>
