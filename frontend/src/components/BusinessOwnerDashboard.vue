@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type ProcurementProfile } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type ProcurementProfile, type ProcurementFeed } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
 const emit = defineEmits<{ edit: [] }>();
@@ -46,6 +46,9 @@ const searchResults = ref<LegalChunkSearchResult[]>([]);
 const searchLoading = ref(false);
 const searchError = ref("");
 const searched = ref(false);
+const procurementFeed = ref<ProcurementFeed | null>(null);
+const procurementLoading = ref(false);
+const procurementError = ref("");
 
 async function loadFeed() {
   feedLoading.value = true;
@@ -117,6 +120,18 @@ async function saveProcurementProfile() {
   }
 }
 
+async function loadProcurementNotices() {
+  procurementLoading.value = true;
+  procurementError.value = "";
+  try {
+    procurementFeed.value = await api.procurementNotices(props.business.id);
+  } catch (error) {
+    procurementError.value = error instanceof Error ? error.message : "Не удалось загрузить закупки";
+  } finally {
+    procurementLoading.value = false;
+  }
+}
+
 async function runSearch() {
   if (searchQuery.value.trim().length < 2) {
     searchError.value = "Введите минимум два символа.";
@@ -152,6 +167,7 @@ async function loadWorkspace() {
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
+watch(activeSection, (section) => { if (section === "orders") loadProcurementNotices(); });
 </script>
 
 <template>
@@ -215,9 +231,29 @@ watch(() => props.business.id, loadWorkspace);
     </section>
 
     <section v-else-if="activeSection === 'orders'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">ЕДИНАЯ ИНФОРМАЦИОННАЯ СИСТЕМА</p><h2>Новые заказы для вас</h2></div></div>
-      <div class="panel owner-empty">
-        <div class="owner-empty-icon"><BmsIcon name="orders" :size="20" /></div><div><h3>Подключение ЕИС — следующий этап</h3><p>Поиск закупок пока не запущен. Сначала сохраните ОКПД2, регион и диапазон сумм в профиле закупок. BMS не показывает фиктивные карточки заказов и не заявляет о полноте данных ЕИС.</p><button class="secondary-button owner-inline-action" @click="activeSection = 'profile'">Настроить профиль закупок</button></div>
+      <div class="owner-section-heading">
+        <div><p class="eyebrow">ЕДИНАЯ ИНФОРМАЦИОННАЯ СИСТЕМА</p><h2>Новые заказы для вас</h2><p class="owner-coverage-note">Закупки ранжируются по совпадению ОКПД2, региону, закону и диапазону цены. Источник и время последнего обновления видны отдельно.</p></div>
+        <button class="secondary-button" :disabled="procurementLoading" @click="loadProcurementNotices"><BmsIcon name="refresh-cw" :size="15" /> {{ procurementLoading ? "Обновляем…" : "Обновить" }}</button>
+      </div>
+      <p v-if="procurementError" class="error">{{ procurementError }}</p>
+      <div v-if="procurementFeed?.source_status" class="panel owner-source-status">
+        <div class="owner-source-status-main"><span class="owner-status-dot" :class="{ 'is-muted': !procurementFeed.source_status.connected }"></span><div><strong>{{ procurementFeed.source_status.source }}</strong><p>{{ procurementFeed.source_status.connected ? "Источник подключён" : "Ожидает регистрации и настройки доступа в ЕИС" }}<template v-if="procurementFeed.source_status.last_success_at"> · последнее успешное обновление {{ formatDate(procurementFeed.source_status.last_success_at) }}</template></p></div></div>
+        <span v-if="procurementFeed.source_status.stale" class="owner-stale-label">Данные могут быть устаревшими</span>
+      </div>
+      <div v-if="procurementLoading && !procurementFeed" class="panel owner-empty"><p>Загружаем закупки…</p></div>
+      <div v-else-if="procurementFeed?.items.length" class="owner-document-list">
+        <article v-for="item in procurementFeed.items" :key="item.id" class="panel owner-document owner-procurement-card">
+          <div class="owner-document-meta"><span class="owner-document-category">{{ item.procurement_law === "44_fz" ? "44-ФЗ" : "223-ФЗ" }} · {{ item.purchase_number || "Номер не указан" }}</span><span>{{ item.region_code || "Регион не указан" }}</span></div>
+          <h3><a :href="item.notice_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <p v-if="item.customer_name" class="owner-procurement-customer">{{ item.customer_name }}<template v-if="item.customer_inn"> · ИНН {{ item.customer_inn }}</template></p>
+          <p v-if="item.description" class="owner-document-summary">{{ item.description }}</p>
+          <div class="owner-procurement-facts"><strong>{{ item.initial_price === null ? "Цена не указана" : new Intl.NumberFormat("ru-RU", { style:"currency", currency:item.currency || "RUB", maximumFractionDigits:0 }).format(item.initial_price) }}</strong><span v-if="item.application_deadline">Заявки до {{ formatDate(item.application_deadline) }}</span></div>
+          <div class="owner-relevance"><strong>Совпадение {{ item.match_score }} / 100:</strong> {{ item.match_reasons.join(" · ") }}</div>
+          <div class="owner-document-footer"><span>ОКПД2: {{ item.matched_okpd2_codes.join(", ") }}</span><a :href="item.notice_url" target="_blank" rel="noopener noreferrer">Карточка закупки ↗</a></div>
+        </article>
+      </div>
+      <div v-else-if="procurementFeed" class="panel owner-empty">
+        <div class="owner-empty-icon"><BmsIcon name="orders" :size="20" /></div><div><h3>{{ procurementFeed.profile_configured ? "Закупки пока недоступны" : "Настройте профиль закупок" }}</h3><p>{{ procurementFeed.message || "Совпадающих активных закупок нет. BMS не подставляет демонстрационные объявления." }}</p><button v-if="!procurementFeed.profile_configured" class="secondary-button owner-inline-action" @click="activeSection = 'profile'">Настроить профиль закупок</button></div>
       </div>
     </section>
 
@@ -376,6 +412,8 @@ watch(() => props.business.id, loadWorkspace);
   .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:max(8px,env(safe-area-inset-bottom)); top:auto; width:auto; display:flex; flex-flow:row nowrap; align-items:stretch; justify-content:flex-start; gap:3px; padding:7px 6px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .owner-nav::-webkit-scrollbar { display:none; }
   .owner-nav-toggle { display:none; }
+  .owner-nav.collapsed .owner-nav-label { display:block; }
+  .owner-nav.collapsed button:not(.owner-nav-toggle) { justify-content:center; }
   .owner-nav button { flex:0 0 72px; width:72px; min-width:72px; min-height:54px; padding:5px 3px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:10px; line-height:1.1; }
   .owner-nav-icon { width:auto; flex:0 0 auto; display:grid; place-items:center; }
   .owner-nav-label { display:block; overflow:visible; max-width:100%; text-overflow:clip; white-space:nowrap; font-size:10px; }
@@ -387,5 +425,18 @@ watch(() => props.business.id, loadWorkspace);
   .owner-form-grid { grid-template-columns:1fr; }
   .owner-search { flex-direction:column; }
   .owner-search .primary-button { width:100%; }
+  .owner-source-status { align-items:flex-start; flex-direction:column; }
+  .owner-procurement-facts { align-items:flex-start; flex-direction:column; }
 }
+
+.owner-source-status{padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.owner-source-status-main{display:flex;align-items:center;gap:10px;min-width:0}
+.owner-source-status-main strong{font-size:12px}
+.owner-source-status-main p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45}
+.owner-status-dot.is-muted{background:#d39b55}
+.owner-stale-label{font-size:10px;color:#d39b55}
+.owner-procurement-card h3 a{color:inherit;text-decoration:none}
+.owner-procurement-customer{margin:0 0 8px;color:var(--muted);font-size:11px}
+.owner-procurement-facts{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:11px}
+.owner-procurement-facts strong{font-size:15px;letter-spacing:-.02em}
 </style>
