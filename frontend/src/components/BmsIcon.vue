@@ -2,7 +2,7 @@
 import type { Component } from "vue";
 import {
   Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, Database,
-  ChevronRight, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
+  ChevronRight, CircleAlert, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
   Plus, RadioTower, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, ShoppingBag, SlidersHorizontal,
   Sun,
 } from "lucide-vue-next";
