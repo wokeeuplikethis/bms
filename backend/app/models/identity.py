@@ -25,7 +25,7 @@ class UserSession(Base):
     impersonated_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     impersonated_business_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="SET NULL"), nullable=True)
     impersonation_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    user: Mapped[User] = relationship()
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
 
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"
