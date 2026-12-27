@@ -6,11 +6,13 @@ from pydantic import BaseModel, Field, model_validator
 
 
 ProcurementLaw = Literal["44_fz", "223_fz", "both"]
+ProcurementParticipation = Literal["unknown", "not_participating", "planning", "participating"]
 
 
 class ProcurementProfilePayload(BaseModel):
     okpd2_codes: list[str] = Field(default_factory=list, max_length=50)
     procurement_law: ProcurementLaw = "both"
+    participation_status: ProcurementParticipation = "unknown"
     min_amount: Decimal | None = Field(default=None, ge=0, le=9999999999999)
     max_amount: Decimal | None = Field(default=None, ge=0, le=9999999999999)
     experience_years: int | None = Field(default=None, ge=0, le=80)
