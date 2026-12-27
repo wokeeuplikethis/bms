@@ -9,7 +9,7 @@ from app.api.deps import effective_user, get_current_session, get_current_user, 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
-    LOGIN_WINDOW_MINUTES, create_session, csrf_token_for_session, digest, hash_password, login_is_rate_limited,
+    LOGIN_WINDOW_MINUTES, create_session, csrf_token_for_session, digest, get_client_ip, hash_password, login_is_rate_limited,
     record_failed_login, verify_password,
 )
 from app.models.business import Business
@@ -56,7 +56,7 @@ def setup(payload: SetupRequest, response: Response, db: Session = Depends(get_d
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     email = payload.email.lower()
-    ip_address = request.client.host if request.client else "unknown"
+    ip_address = get_client_ip(request)
 
     if login_is_rate_limited(db, email, ip_address):
         raise HTTPException(

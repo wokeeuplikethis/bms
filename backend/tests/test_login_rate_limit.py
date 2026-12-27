@@ -30,3 +30,43 @@ def test_failed_login_stores_only_hashed_identifiers_and_cleans_old_rows():
     assert attempt.ip_hash == auth_identifier_digest("ip:203.0.113.10")
     assert "User@example.com" not in attempt.email_hash
     assert db.commit.called
+
+
+
+def test_forwarded_ip_is_ignored_when_direct_peer_is_not_trusted(monkeypatch):
+    from types import SimpleNamespace
+    from app.core.config import settings
+    from app.core.security import get_client_ip
+
+    monkeypatch.setattr(settings, "trusted_proxy_ips", "10.0.0.0/8")
+    request = SimpleNamespace(
+        client=SimpleNamespace(host="203.0.113.20"),
+        headers={"x-forwarded-for": "198.51.100.40"},
+    )
+    assert get_client_ip(request) == "203.0.113.20"
+
+
+def test_forwarded_ip_is_used_only_when_peer_is_trusted(monkeypatch):
+    from types import SimpleNamespace
+    from app.core.config import settings
+    from app.core.security import get_client_ip
+
+    monkeypatch.setattr(settings, "trusted_proxy_ips", "10.0.0.0/8")
+    request = SimpleNamespace(
+        client=SimpleNamespace(host="10.1.2.3"),
+        headers={"x-forwarded-for": "198.51.100.40"},
+    )
+    assert get_client_ip(request) == "198.51.100.40"
+
+
+def test_forwarded_chain_walks_back_only_through_trusted_proxies(monkeypatch):
+    from types import SimpleNamespace
+    from app.core.config import settings
+    from app.core.security import get_client_ip
+
+    monkeypatch.setattr(settings, "trusted_proxy_ips", "10.0.0.0/8")
+    request = SimpleNamespace(
+        client=SimpleNamespace(host="10.1.2.3"),
+        headers={"x-forwarded-for": "198.51.100.40, 10.2.3.4"},
+    )
+    assert get_client_ip(request) == "198.51.100.40"

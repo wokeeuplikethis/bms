@@ -17,8 +17,15 @@ const sections: { id: Section; title: string; icon: string }[] = [
   { id: "digest", title: "Дайджест", icon: "calendar" },
   { id: "profile", title: "Профиль", icon: "settings" },
 ];
+const primarySections = sections.slice(0, 4);
+const moreSections = sections.slice(4);
 const activeSection = ref<Section>("changes");
 const navCollapsed = ref(false);
+const mobileMoreOpen = ref(false);
+function selectSection(section: Section) {
+  activeSection.value = section;
+  mobileMoreOpen.value = false;
+}
 
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
@@ -294,10 +301,23 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     </section>
 
     <nav class="owner-nav" :class="{ collapsed: navCollapsed }" aria-label="Разделы BMS">
-      <button class="owner-nav-toggle" type="button" :title="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" :aria-label="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="navCollapsed = !navCollapsed"><BmsIcon :name="navCollapsed ? 'chevron-right' : 'chevron-left'" :size="17" /><span class="owner-nav-label">{{ navCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
-      <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" @click="activeSection = section.id">
+      <button class="owner-nav-toggle owner-nav-desktop-only" type="button" :title="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" :aria-label="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="navCollapsed = !navCollapsed"><BmsIcon :name="navCollapsed ? 'chevron-right' : 'chevron-left'" :size="17" /><span class="owner-nav-label">{{ navCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
+      <button v-for="section in sections" :key="'desktop-' + section.id" class="owner-nav-desktop-only" :class="{ active: activeSection === section.id }" @click="selectSection(section.id)">
         <span class="owner-nav-icon"><BmsIcon :name="section.icon" :size="19" :stroke-width="1.85" /></span><span class="owner-nav-label">{{ section.title }}</span>
       </button>
+      <button v-for="section in primarySections" :key="'mobile-' + section.id" class="owner-nav-mobile-only" :class="{ active: activeSection === section.id }" @click="selectSection(section.id)">
+        <span class="owner-nav-icon"><BmsIcon :name="section.icon" :size="19" :stroke-width="1.85" /></span><span class="owner-nav-label">{{ section.title }}</span>
+      </button>
+      <div class="owner-nav-more-wrap owner-nav-mobile-only">
+        <button class="owner-nav-more" :class="{ active: moreSections.some(section => activeSection === section.id) }" type="button" :aria-expanded="mobileMoreOpen" @click="mobileMoreOpen = !mobileMoreOpen">
+          <span class="owner-nav-icon"><BmsIcon name="more-horizontal" :size="19" /></span><span class="owner-nav-label">Ещё</span>
+        </button>
+        <div v-if="mobileMoreOpen" class="owner-nav-more-menu">
+          <button v-for="section in moreSections" :key="section.id" type="button" :class="{ active: activeSection === section.id }" @click="selectSection(section.id)">
+            <BmsIcon :name="section.icon" :size="17" /><span>{{ section.title }}</span>
+          </button>
+        </div>
+      </div>
     </nav>
 
     <section v-if="activeSection === 'changes'" class="owner-section">
@@ -537,6 +557,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-business-meta span { border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font-size:11px; }
 .owner-business-action { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; white-space:nowrap; }
 .owner-status-dot { width:7px; height:7px; border-radius:50%; background:#35b779; }
+.owner-nav-mobile-only { display:none; }
 .owner-nav { grid-column:1; grid-row:3; display:flex; flex-direction:column; gap:5px; position:sticky; top:18px; border-right:1px solid var(--line); padding:0 12px 0 0; min-width:0; }
 .owner-nav button { display:flex; align-items:center; gap:11px; min-height:42px; text-align:left; width:100%; }
 .owner-nav-icon { width:20px; flex:0 0 20px; text-align:center; font-size:17px; line-height:1; }
@@ -601,14 +622,17 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
   .owner-heading { align-items:flex-start; flex-direction:column; }
   .owner-heading .secondary-button { width:100%; }
   .owner-business { align-items:flex-start; flex-direction:column; padding:16px; }
-  .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:max(8px,env(safe-area-inset-bottom)); top:auto; width:auto; display:flex; flex-flow:row nowrap; align-items:stretch; justify-content:flex-start; gap:3px; padding:7px 6px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-  .owner-nav::-webkit-scrollbar { display:none; }
-  .owner-nav-toggle { display:none; }
-  .owner-nav.collapsed .owner-nav-label { display:block; }
-  .owner-nav.collapsed button:not(.owner-nav-toggle) { justify-content:center; }
-  .owner-nav button { flex:0 0 72px; width:72px; min-width:72px; min-height:54px; padding:5px 3px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:10px; line-height:1.1; }
+  .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:max(8px,env(safe-area-inset-bottom)); top:auto; width:auto; display:flex; flex-flow:row nowrap; align-items:stretch; justify-content:space-between; gap:3px; padding:7px 6px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow:visible; }
+  .owner-nav-desktop-only { display:none!important; }
+  .owner-nav-mobile-only { display:flex; }
+  .owner-nav button { flex:1 1 0; width:auto; min-width:0; max-width:none; min-height:54px; padding:5px 2px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:10px; line-height:1.1; }
   .owner-nav-icon { width:auto; flex:0 0 auto; display:grid; place-items:center; }
   .owner-nav-label { display:block; overflow:visible; max-width:100%; text-overflow:clip; white-space:nowrap; font-size:10px; }
+  .owner-nav-more-wrap { position:relative; flex:1 1 0; min-width:0; }
+  .owner-nav-more { width:100%!important; }
+  .owner-nav-more-menu { position:absolute; right:0; bottom:calc(100% + 10px); min-width:158px; padding:6px; display:grid; gap:3px; border:1px solid var(--line); border-radius:13px; background:var(--surface); box-shadow:0 12px 36px #0004; }
+  .owner-nav .owner-nav-more-menu button { width:100%; min-width:0; min-height:42px; flex:none; flex-direction:row; justify-content:flex-start; gap:9px; padding:8px 10px; font-size:12px; }
+  .owner-nav-more-menu button span { white-space:nowrap; }
   .owner-section { grid-column:1; grid-row:auto; }
   .owner-heading,.owner-business,.owner-disclaimer { grid-column:1; }
   .owner-section-heading { align-items:flex-start; flex-direction:column; }
@@ -622,8 +646,6 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
   /* Mobile dock is always expanded and visible; desktop collapse state must not hide it. */
   .owner-dashboard.nav-collapsed { grid-template-columns:minmax(0,1fr); }
   .owner-nav.collapsed { width:auto; min-width:0; }
-  .owner-nav.collapsed .owner-nav-label { display:block; }
-  .owner-nav.collapsed button:not(.owner-nav-toggle) { justify-content:center; padding:5px 3px; }
   .owner-nav { display:flex!important; visibility:visible; opacity:1; transform:none; }
 }
 

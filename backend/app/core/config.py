@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_ttl_hours: int = 12
     setup_token: str = ""
+    # Comma-separated IPs/CIDRs allowed to supply X-Forwarded-For.
+    trusted_proxy_ips: str = ""
 
     @field_validator("database_url", mode="before")
     @classmethod

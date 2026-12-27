@@ -1,15 +1,21 @@
 # Backend
 
-Python + FastAPI modular monolith.
+Реализованный backend BMS — модульный монолит на Python, FastAPI, Pydantic, SQLAlchemy и PostgreSQL.
 
-Planned layout:
-- app/api — HTTP routes and dependencies
-- app/core — configuration, security, logging
-- app/models — SQLAlchemy models
-- app/schemas — Pydantic contracts
-- app/services — application services
-- app/modules — bounded business modules
-- migrations — Alembic migrations
-- tests — unit, integration and contract tests
+## Структура
+- `app/api` — маршруты REST API и зависимости доступа.
+- `app/core` — настройки, база данных и безопасность.
+- `app/models` — SQLAlchemy-модели.
+- `app/schemas` — Pydantic-контракты.
+- `app/services` — применимость, поиск, сбор источников, риски, экспорт и уведомления.
+- `migrations` — миграции Alembic; применённые миграции не переписывать.
+- `tests` — модульные и интеграционные проверки.
 
-Backend implementation has not started. Do not place secrets or source-system credentials in this directory.
+## Проверки
+Из каталога `backend`:
+```bash
+pytest -q
+python -m compileall -q app migrations
+```
+
+Секреты и доступы к внешним источникам передаются только через переменные окружения. Схему базы изменять новыми миграциями Alembic, не удаляя существующие данные.
