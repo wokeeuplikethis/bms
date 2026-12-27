@@ -56,6 +56,7 @@ const riskFeed = ref<RiskFeed | null>(null);
 const riskLoading = ref(false);
 const riskError = ref("");
 const digestExporting = ref(false);
+const digestExportFormat = ref<"csv" | "xlsx" | "pdf">("xlsx");
 const digestExportError = ref("");
 const weeklyFeedItems = computed(() => {
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -158,11 +159,11 @@ async function exportWeeklyDigest() {
   digestExporting.value = true;
   digestExportError.value = "";
   try {
-    const blob = await api.downloadWeeklyDigest(props.business.id);
+    const blob = await api.downloadWeeklyDigestFormat(props.business.id, digestExportFormat.value);
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "bms-weekly-digest.csv";
+    link.download = "bms-weekly-digest." + digestExportFormat.value;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -415,7 +416,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     </section>
 
     <section v-else-if="activeSection === 'digest'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Сводка строится по данным, фактически сохранённым BMS. Она не означает полноту всего рынка или законодательства.</p></div><button class="secondary-button" :disabled="digestExporting" @click="exportWeeklyDigest"><BmsIcon name="download" :size="15" /> {{ digestExporting ? "Готовим файл…" : "Экспорт CSV" }}</button></div>
+      <div class="owner-section-heading"><div><p class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Сводка строится по данным, фактически сохранённым BMS. Она не означает полноту всего рынка или законодательства.</p></div><div class="digest-export"><select v-model="digestExportFormat" aria-label="Формат экспорта"><option value="csv">CSV</option><option value="xlsx">Excel XLSX</option><option value="pdf">PDF</option></select><button class="secondary-button" :disabled="digestExporting" @click="exportWeeklyDigest"><BmsIcon name="download" :size="15" /> {{ digestExporting ? "Готовим…" : "Скачать" }}</button></div></div>
       <div class="owner-digest-grid">
         <article class="panel owner-stat"><span>Профильные публикации</span><strong>{{ weeklyFeedItems.length }}</strong><small>За последние 7 дней</small></article>
         <article class="panel owner-stat"><span>Новые закупки</span><strong>{{ procurementFeed?.source_status.connected ? weeklyProcurementItems.length : "—" }}</strong><small>{{ procurementFeed?.source_status.connected ? "Совпадения по вашему профилю" : "ЕИС ещё не подключена" }}</small></article>
@@ -586,6 +587,8 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-change-details>div{margin-top:12px}
 .owner-change-details strong{font-size:10px;color:var(--muted)}
 .owner-change-details p{margin:5px 0 0;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.digest-export{display:flex;align-items:center;gap:7px}.digest-export select{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 10px;font:inherit;font-size:11px}
 </style>
 
 <style scoped>
