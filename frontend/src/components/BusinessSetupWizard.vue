@@ -46,7 +46,7 @@ function complete(){emit("complete");}
 <template>
 <section class="setup-wizard">
   <div class="setup-wizard-head"><p class="eyebrow">ПЕРВОНАЧАЛЬНАЯ НАСТРОЙКА</p><h1>Подготовим мониторинг для {{businessName}}</h1><p class="muted">Четыре шага — чтобы BMS отбирала информацию по вашему профилю, а не показывала общую ленту.</p></div>
-  <div class="setup-progress"><span :class="{active:step===2,done:step>2}">1. Бизнес</span><i></i><span :class="{active:step===2}">2. ОКВЭД</span><i></i><span :class="{active:step===3,done:step>3}">3. Закупки</span><i></i><span :class="{active:step===4}">4. Результаты</span></div>
+  <div class="setup-progress"><span class="done">1. Бизнес</span><i></i><span :class="{active:step===2}">2. ОКВЭД</span><i></i><span :class="{active:step===3,done:step>3}">3. Закупки</span><i></i><span :class="{active:step===4}">4. Результаты</span></div>
   <div v-if="step===2" class="panel setup-step">
     <h2>Укажите виды деятельности</h2><p class="muted">Добавьте основной и дополнительные коды ОКВЭД. Они помогают определить, какие публикации могут относиться к бизнесу.</p>
     <OkvedEditor :business-id="businessId"/>
