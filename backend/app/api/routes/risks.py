@@ -1,5 +1,4 @@
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -39,7 +38,7 @@ def get_business_risks(
         ProcurementSource.slug == "eis-machine-readable"
     ).first()
     now = datetime.now(timezone.utc)
-    today = now.astimezone(ZoneInfo("Europe/Moscow")).date()
+    today = now.astimezone(timezone(timedelta(hours=3))).date()
     items: list[dict] = []
     data_gaps: list[str] = []
 
