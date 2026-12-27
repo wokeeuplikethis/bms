@@ -12,7 +12,16 @@ def match_business_document(
     codes = [code.strip() for code in okved_codes]
     dairy_business = any(code.startswith(("10.51", "10.52")) for code in codes)
 
+    title_text = title.casefold().replace("ё", "е")
     if dairy_business:
+        if "веста" in title_text:
+            return None
+        if "описи животных" in text or "дойных животных" in text:
+            return {
+                "category": "Ветеринарные документы поставщиков",
+                "relevance_level": "medium",
+                "relevance_reason": "Изменение касается ветеринарных документов на дойных животных и может затронуть поставщиков молочного сырья.",
+            }
         if any(term in text for term in ("меркур", "жирового баланса", "молокопереработ")):
             return {
                 "category": "Ветеринарный контроль и «Меркурий»",
