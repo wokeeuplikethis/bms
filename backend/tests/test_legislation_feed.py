@@ -2,14 +2,14 @@ from app.services.source_sync import parse_feed
 
 
 def test_parse_rss_feed_and_preserve_document_link():
-    payload = b"""<?xml version="1.0" encoding="UTF-8"?>
+    payload = """<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel><item>
       <title>Изменения налогового законодательства</title>
       <link>https://www.nalog.gov.ru/example/</link>
       <guid>news-123</guid>
       <pubDate>Sat, 26 Dec 2026 10:00:00 +0300</pubDate>
       <description>Официальная публикация ФНС</description>
-    </item></channel></rss>"""
+    </item></channel></rss>""".encode("utf-8")
     items = parse_feed(payload)
     assert len(items) == 1
     assert items[0]["external_id"] == "news-123"
@@ -18,13 +18,13 @@ def test_parse_rss_feed_and_preserve_document_link():
 
 
 def test_parse_atom_feed():
-    payload = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+    payload = """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
       <title>Актуальная информация</title>
       <id>tag:nalog.gov.ru,2026:item-1</id>
       <link href="https://www.nalog.gov.ru/item/1"/>
       <updated>2026-12-27T09:00:00Z</updated>
       <summary>Сводка</summary>
-    </entry></feed>"""
+    </entry></feed>""".encode("utf-8")
     items = parse_feed(payload)
     assert len(items) == 1
     assert items[0]["external_id"] == "tag:nalog.gov.ru,2026:item-1"
