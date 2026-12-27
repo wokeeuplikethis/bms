@@ -327,6 +327,8 @@ def list_business_legal_changes(
             "effective_from": change.effective_from,
             "effective_state": effective_state,
             "is_verified": change.is_verified,
+            "verified_at": change.verified_at,
+            "verification_note": change.verification_note,
             "detected_at": change.detected_at,
         })
     return results
