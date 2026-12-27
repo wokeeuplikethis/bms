@@ -172,10 +172,43 @@ def evaluate_document_applicability(
         conditions = getattr(rule, "conditions", {}) or {}
         rule_matches = True
         rule_missing = []
+        matched_conditions = []
+        condition_labels = {
+            "legal_forms": "организационно-правовая форма",
+            "okved_prefixes": "ОКВЭД",
+            "okpd2_prefixes": "ОКПД2",
+            "tax_regimes": "налоговый режим",
+            "has_employees": "наличие работников",
+            "procurement_participation": "участие в закупках",
+            "procurement_laws": "выбранный закон о закупках",
+            "region_codes": "регион",
+            "municipality_codes": "муниципальное образование",
+            "country_codes": "страна",
+        }
+        profile_keys = {
+            "legal_forms": "legal_form",
+            "okved_prefixes": "okved_codes",
+            "okpd2_prefixes": "okpd2_codes",
+            "tax_regimes": "tax_regime",
+            "has_employees": "has_employees",
+            "procurement_participation": "procurement_participation",
+            "procurement_laws": "procurement_law",
+            "region_codes": "region_code",
+            "municipality_codes": "municipality_code",
+            "country_codes": "country_code",
+        }
         for key, expected in conditions.items():
             matched, missing_field = _condition_match(key, expected, profile)
             if missing_field:
                 rule_missing.append(missing_field)
+            elif matched is True:
+                actual = profile.get(profile_keys.get(key, key))
+                if key == "procurement_laws" and actual == "both":
+                    actual = ["44_fz", "223_fz"]
+                matched_conditions.append({
+                    "field": condition_labels.get(key, key),
+                    "values": actual if isinstance(actual, list) else [actual],
+                })
             if matched is False:
                 rule_matches = False
                 break
@@ -204,6 +237,7 @@ def evaluate_document_applicability(
             "weight": int(getattr(rule, "weight", 50)),
             "explanation": getattr(rule, "explanation", ""),
             "matched_terms": matched_terms,
+            "matched_conditions": matched_conditions,
         })
         total_score += int(getattr(rule, "weight", 50))
         missing.update(rule_missing)
@@ -218,6 +252,11 @@ def evaluate_document_applicability(
         "matched_rules": matched_rules,
         "missing_fields": sorted(missing),
         "match_reasons": [item["explanation"] for item in matched_rules if item["explanation"]],
+        "matched_traits": [
+            condition
+            for item in matched_rules
+            for condition in item.get("matched_conditions", [])
+        ],
         "relevance_level": "high" if total_score >= 80 else "medium",
     }
 
