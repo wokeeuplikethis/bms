@@ -125,7 +125,7 @@ def evaluate_document_applicability(
         return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
 
     text = _normalize(" ".join([getattr(document, "title", "") or "", getattr(document, "summary", "") or ""]))
-    topics = set(getattr(document, "topics", []) or [])
+    topics = {_normalize(topic) for topic in (getattr(document, "topics", []) or [])}
     matched_rules = []
     total_score = 0
 
@@ -153,7 +153,7 @@ def evaluate_document_applicability(
         include = [_normalize(term) for term in (getattr(rule, "include_terms", []) or [])]
         matched_terms = [term for term in include if term and term in text]
         topic = getattr(rule, "topic", None)
-        topic_match = bool(topic and topic in topics)
+        topic_match = bool(topic and _normalize(topic) in topics)
         if include and not matched_terms and not topic_match:
             missing.update(rule_missing)
             continue
