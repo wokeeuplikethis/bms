@@ -62,3 +62,18 @@
   .admin-workspace-nav button{min-width:0;min-height:52px;padding:5px 2px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;border-radius:10px;font-size:10px;line-height:1.1;text-align:center}
   .admin-nav-icon{width:auto;flex:0 0 auto;font-size:17px}
 }
+
+.page-content.admin-layout-collapsed{padding-left:92px}
+.admin-workspace-nav.collapsed{width:54px;padding-right:6px}
+.admin-workspace-nav.collapsed button:not(.admin-nav-toggle){justify-content:center;padding:8px 4px}
+.admin-workspace-nav.collapsed .admin-nav-label{display:none}
+.admin-nav-toggle{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.admin-nav-toggle:hover{background:var(--surface-2);color:var(--text)}
+.admin-workspace-nav.collapsed .admin-nav-toggle{justify-content:center;padding:8px 4px}
+@media(max-width:720px){
+  .page-content.admin-layout-collapsed{padding-left:14px}
+  .admin-nav-toggle{display:none}
+  .admin-workspace-nav.collapsed{width:auto;padding-right:5px}
+  .admin-workspace-nav.collapsed button:not(.admin-nav-toggle){justify-content:center;padding:5px 2px}
+  .admin-workspace-nav.collapsed .admin-nav-label{display:inline}
+}
