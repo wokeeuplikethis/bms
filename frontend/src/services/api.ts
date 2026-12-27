@@ -55,7 +55,7 @@ export interface LawSource {
 export interface LegalDocument {
   id: string; source_id: string; source_name: string; title: string; summary: string | null;
   document_url: string; document_type: string; legal_status: string; published_at: string | null; first_seen_at: string;
-  territory_level:"unknown"|"federal"|"region"|"municipality"; territory_code:string|null; topics:string[]; legal_forms:string[]; procurement_law:"44_fz"|"223_fz"|null;
+  territory_level:"unknown"|"federal"|"region"|"municipality"; territory_code:string|null; topics:string[]; legal_forms:string[]; procurement_law:"44_fz"|"223_fz"|null; law_code:"44_fz"|"223_fz"|null;
 }
 export interface SourceSyncResult { source: string; status: string; items_seen?: number; items_created?: number; items_updated?: number; error?: string; }
 export interface BusinessFeedItem extends LegalDocument { category: string; relevance_level: "high" | "medium"; relevance_reason: string; }
@@ -125,7 +125,7 @@ export const api = {
   todayOverview: (businessId:string) => request<TodayOverview>("/businesses/"+businessId+"/today"),
   createBusinessDeadline: (businessId:string,payload:{title:string;description:string|null;deadline_type:"user_task"|"tax"|"reporting"|"legal"|"other";due_at:string;source_url:string|null;source_label:string|null}) => request<{id:string;title:string;due_at:string}>("/businesses/"+businessId+"/deadlines",{method:"POST",body:JSON.stringify(payload)}),
   updateSignalStatus: (id:string,payload:{status:"new"|"in_progress"|"completed"|"not_relevant";reason?:string|null}) => request<BusinessSignal>("/signals/"+id+"/status",{method:"PATCH",body:JSON.stringify(payload)}),
-  updateDocumentApplicability: (id:string,payload:{territory_level:"unknown"|"federal"|"region"|"municipality";territory_code:string|null;topics:string[];legal_forms:string[];procurement_law:"44_fz"|"223_fz"|null}) => request<{id:string}>("/legislation/admin/documents/"+id+"/applicability",{method:"PATCH",body:JSON.stringify(payload)}),
+  updateDocumentApplicability: (id:string,payload:{territory_level:"unknown"|"federal"|"region"|"municipality";territory_code:string|null;topics:string[];legal_forms:string[];procurement_law:"44_fz"|"223_fz"|null;law_code:"44_fz"|"223_fz"|null}) => request<{id:string}>("/legislation/admin/documents/"+id+"/applicability",{method:"PATCH",body:JSON.stringify(payload)}),
   applicabilityRules: () => request<ApplicabilityRule[]>("/applicability/rules"),
   createApplicabilityRule: (payload:Omit<ApplicabilityRule,"id"|"version"|"affected_businesses"|"updated_at">) => request<ApplicabilityRule>("/applicability/rules",{method:"POST",body:JSON.stringify(payload)}),
   updateApplicabilityRule: (id:string,payload:Omit<ApplicabilityRule,"id"|"version"|"affected_businesses"|"updated_at">) => request<ApplicabilityRule>("/applicability/rules/"+id,{method:"PATCH",body:JSON.stringify(payload)}),
