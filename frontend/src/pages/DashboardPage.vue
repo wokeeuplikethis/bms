@@ -58,6 +58,7 @@ function resetForm() {
   legacyRegionCode.value = "";
   municipalityCode.value = "";
   municipality.value = "";
+  municipalityQuery.value = "";
   municipalityOptions.value = [];
   territoryError.value = "";
   taxRegime.value = "";
