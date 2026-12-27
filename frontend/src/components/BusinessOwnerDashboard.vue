@@ -1,31 +1,40 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import OkvedEditor from "./OkvedEditor.vue";
 import Okpd2Editor from "./Okpd2Editor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed, type RiskFeed, type RiskItem } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed, type RiskFeed, type RiskItem, type BusinessSignal } from "../services/api";
+import TodayPanel from "./TodayPanel.vue";
+import TasksDeadlinesPanel from "./TasksDeadlinesPanel.vue";
 
-const props = defineProps<{ business: Business }>();
+type Section = "today" | "changes" | "orders" | "risks" | "tasks" | "search" | "digest" | "profile";
+const props = defineProps<{ business: Business; initialSection?: Section }>();
 const emit = defineEmits<{ edit: [] }>();
-
-type Section = "changes" | "orders" | "risks" | "search" | "digest" | "profile";
+const router = useRouter();
 const sections: { id: Section; title: string; icon: string }[] = [
+  { id: "today", title: "Сегодня", icon: "sun" },
   { id: "changes", title: "Изменения", icon: "activity" },
-  { id: "orders", title: "Заказы", icon: "orders" },
+  { id: "orders", title: "Закупки", icon: "orders" },
   { id: "risks", title: "Риски", icon: "risks" },
+  { id: "tasks", title: "Задачи и сроки", icon: "calendar-clock" },
   { id: "search", title: "Поиск", icon: "search" },
-  { id: "digest", title: "Дайджест", icon: "calendar" },
-  { id: "profile", title: "Профиль", icon: "settings" },
+  { id: "digest", title: "Отчёты", icon: "file-chart-column" },
+  { id: "profile", title: "Мой бизнес", icon: "settings" },
 ];
 const primarySections = sections.slice(0, 4);
 const moreSections = sections.slice(4);
-const activeSection = ref<Section>("changes");
+const activeSection = ref<Section>(props.initialSection || "today");
 const navCollapsed = ref(false);
 const mobileMoreOpen = ref(false);
+const routeBySection: Record<Section, string> = { today:"/today", changes:"/changes", orders:"/procurement", risks:"/risks", tasks:"/tasks", search:"/search", digest:"/reports", profile:"/business" };
 function selectSection(section: Section) {
   activeSection.value = section;
   mobileMoreOpen.value = false;
+  const path = routeBySection[section];
+  if (router.currentRoute.value.path !== path) void router.push(path);
 }
+watch(() => props.initialSection, section => { if (section) activeSection.value = section; });
 
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
