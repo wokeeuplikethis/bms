@@ -34,6 +34,7 @@ export interface LegalDocument {
   document_url: string; document_type: string; legal_status: string; published_at: string | null; first_seen_at: string;
 }
 export interface SourceSyncResult { source: string; status: string; items_seen?: number; items_created?: number; items_updated?: number; error?: string; }
+export interface BusinessFeedItem extends LegalDocument { category: string; relevance_level: "high" | "medium"; relevance_reason: string; }
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
@@ -78,5 +79,6 @@ export const api = {
   },
   legislationSources: () => request<LawSource[]>("/legislation/sources"),
   legalDocuments: () => request<LegalDocument[]>("/legislation/documents"),
+  businessFeed: (businessId:string) => request<BusinessFeedItem[]>(`/legislation/business-feed/${businessId}`),
   syncLegislation: () => request<{results:SourceSyncResult[]}>("/legislation/sync",{method:"POST"}),
 };
