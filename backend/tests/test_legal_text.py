@@ -1,0 +1,44 @@
+from app.services.legal_text import diff_legal_sections, split_legal_text
+
+
+def test_split_legal_text_by_articles_and_parts():
+    source = """ФЕДЕРАЛЬНЫЙ ЗАКОН
+Статья 1. Предмет регулирования
+1. Первый пункт статьи.
+2. Второй пункт статьи.
+Статья 2. Основные понятия
+Настоящий закон использует следующие понятия.
+"""
+    chunks = split_legal_text(source)
+    assert [item["section_path"] for item in chunks] == [
+        "article:1:part:1",
+        "article:1:part:2",
+        "article:2",
+    ]
+    assert chunks[0]["article_number"] == "1"
+    assert chunks[1]["part_number"] == "2"
+    assert "Основные понятия" in chunks[2]["heading"]
+
+
+def test_split_legal_text_without_article_headings_returns_document_chunk():
+    chunks = split_legal_text("Текст документа без распознанной структуры")
+    assert len(chunks) == 1
+    assert chunks[0]["section_path"] == "document:body"
+
+
+def test_diff_legal_sections_detects_added_removed_and_amended_parts():
+    old = [
+        {"section_path": "article:1:part:1", "content": "Старый текст"},
+        {"section_path": "article:1:part:2", "content": "Пункт будет отменён"},
+    ]
+    new = [
+        {"section_path": "article:1:part:1", "content": "Новый текст"},
+        {"section_path": "article:1:part:3", "content": "Новый пункт"},
+    ]
+    changes = diff_legal_sections(old, new)
+    by_type = {change["change_type"]: change for change in changes}
+    assert set(by_type) == {"added", "repealed", "amended"}
+    assert by_type["added"]["section_path"] == "article:1:part:3"
+    assert by_type["repealed"]["section_path"] == "article:1:part:2"
+    assert by_type["amended"]["before_text"] == "Старый текст"
+    assert by_type["amended"]["after_text"] == "Новый текст"
