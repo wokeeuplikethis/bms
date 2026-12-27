@@ -277,6 +277,7 @@ def sync_source(db: Session, source: LawSource) -> dict:
                 raise ValueError("Для источника не настроен поддерживаемый способ получения данных")
 
         created = updated = 0
+        affected_document_ids = []
         for item in items:
             digest = hashlib.sha256((item["title"] + "\n" + (item["summary"] or "") + "\n" + item["url"]).encode("utf-8")).hexdigest()
             document = db.query(LegalDocument).filter(
@@ -292,9 +293,11 @@ def sync_source(db: Session, source: LawSource) -> dict:
                 )
                 db.add(document)
                 created += 1
+                affected_document_ids.append(document.id)
             else:
                 if document.content_hash != digest:
                     updated += 1
+                    affected_document_ids.append(document.id)
                 document.title = item["title"]
                 document.summary = item["summary"]
                 document.document_url = item["url"]
@@ -302,6 +305,11 @@ def sync_source(db: Session, source: LawSource) -> dict:
                 document.content_hash = digest
                 document.raw_metadata = item["raw_metadata"]
                 document.last_seen_at = datetime.now(timezone.utc)
+
+        if affected_document_ids:
+            db.flush()
+            from app.services.applicability import recalculate_applicability
+            recalculate_applicability(db, document_ids=affected_document_ids)
 
         now = datetime.now(timezone.utc)
         source.last_checked_at = now
