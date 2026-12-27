@@ -172,7 +172,9 @@ def search_business_legal_text(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Search only currently applicable, officially sourced legal text fragments."""
+    """Search applicable official legal fragments using lexical + trigram retrieval and RRF."""
+    from app.services.retrieval import reciprocal_rank_fusion
+
     business = db.query(Business).filter(
         Business.id == business_id,
         Business.owner_user_id == user.id,
@@ -182,14 +184,15 @@ def search_business_legal_text(
 
     today = datetime.now(ZoneInfo("Europe/Moscow")).date()
     vector = func.to_tsvector("russian", LegalChunk.content)
-    query = func.plainto_tsquery("russian", q)
-    rank = func.ts_rank_cd(vector, query).label("rank")
-    rows = db.query(
+    text_query = func.plainto_tsquery("russian", q)
+    lexical_rank = func.ts_rank_cd(vector, text_query).label("lexical_rank")
+    trigram_rank = func.similarity(LegalChunk.content, q).label("trigram_rank")
+
+    base = db.query(
         LegalChunk,
         LegalDocument,
         LawSource.name.label("source_name"),
         LegalDocumentVersion.version_label,
-        rank,
     ).join(
         LegalDocument, LegalDocument.id == LegalChunk.document_id
     ).join(
@@ -200,26 +203,53 @@ def search_business_legal_text(
         LegalChunk.legal_status == "in_force",
         or_(LegalChunk.effective_from.is_(None), LegalChunk.effective_from <= today),
         or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= today),
-        vector.op("@@")(query),
+    )
+
+    lexical_rows = base.add_columns(lexical_rank).filter(
+        vector.op("@@")(text_query)
     ).order_by(
-        rank.desc(),
+        lexical_rank.desc(),
         LegalChunk.document_id.asc(),
         LegalChunk.ordinal.asc(),
-    ).limit(limit).all()
+    ).limit(limit * 3).all()
 
-    return [{
-        "id": str(chunk.id),
-        "document_id": str(document.id),
-        "document_title": document.title,
-        "source_name": source_name,
-        "article_number": chunk.article_number,
-        "part_number": chunk.part_number,
-        "heading": chunk.heading,
-        "content": chunk.content,
-        "source_url": chunk.source_url,
-        "version_label": version_label,
-        "effective_from": chunk.effective_from,
-        "effective_to": chunk.effective_to,
-        "legal_status": chunk.legal_status,
-        "rank": float(score or 0),
-    } for chunk, document, source_name, version_label, score in rows]
+    trigram_rows = base.add_columns(trigram_rank).filter(
+        trigram_rank >= 0.05
+    ).order_by(
+        trigram_rank.desc(),
+        LegalChunk.document_id.asc(),
+        LegalChunk.ordinal.asc(),
+    ).limit(limit * 3).all()
+
+    lexical_ids = [str(row[0].id) for row in lexical_rows]
+    trigram_ids = [str(row[0].id) for row in trigram_rows]
+    fused = reciprocal_rank_fusion({
+        "full_text": lexical_ids,
+        "trigram_similarity": trigram_ids,
+    })
+    rows_by_id = {
+        str(row[0].id): row
+        for row in [*lexical_rows, *trigram_rows]
+    }
+
+    results = []
+    for chunk_id, fused_score, methods in fused[:limit]:
+        chunk, document, source_name, version_label = rows_by_id[chunk_id][:4]
+        results.append({
+            "id": chunk_id,
+            "document_id": str(document.id),
+            "document_title": document.title,
+            "source_name": source_name,
+            "article_number": chunk.article_number,
+            "part_number": chunk.part_number,
+            "heading": chunk.heading,
+            "content": chunk.content,
+            "source_url": chunk.source_url,
+            "version_label": version_label,
+            "effective_from": chunk.effective_from,
+            "effective_to": chunk.effective_to,
+            "legal_status": chunk.legal_status,
+            "rank": fused_score,
+            "retrieval_methods": methods,
+        })
+    return results
