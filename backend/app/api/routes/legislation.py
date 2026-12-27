@@ -4,9 +4,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_csrf
 from app.core.database import get_db
 from app.models.identity import User
+from app.models.business import Business, BusinessOkved
 from app.models.legislation import LawSource, LegalDocument
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.services.source_sync import sync_source
+from app.services.business_relevance import match_business_document
 
 router = APIRouter(prefix="/legislation", tags=["legislation monitoring"])
 
@@ -48,3 +50,55 @@ def sync_sources(user: User = Depends(require_csrf), db: Session = Depends(get_d
     sources = db.query(LawSource).filter(LawSource.is_enabled.is_(True), LawSource.access_mode.in_(["rss", "html"])).order_by(LawSource.name).all()
     results = [sync_source(db, source) for source in sources]
     return SourceSyncResponse(results=results)
+
+
+
+@router.get("/business-feed/{business_id}")
+def list_business_feed(
+    business_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+
+    okved_codes = [
+        row[0] for row in db.query(BusinessOkved.okved_code)
+        .filter(BusinessOkved.business_id == business.id).all()
+    ]
+    rows = db.query(LegalDocument, LawSource.name).join(
+        LawSource, LegalDocument.source_id == LawSource.id
+    ).order_by(
+        LegalDocument.published_at.desc().nullslast(),
+        LegalDocument.first_seen_at.desc(),
+    ).limit(300).all()
+
+    matched = []
+    for document, source_name in rows:
+        relevance = match_business_document(
+            document.title,
+            document.summary,
+            okved_codes,
+            business.tax_regime,
+            business.municipality,
+        )
+        if not relevance:
+            continue
+        matched.append({
+            "id": str(document.id),
+            "source_id": str(document.source_id),
+            "source_name": source_name,
+            "title": document.title,
+            "summary": document.summary,
+            "document_url": document.document_url,
+            "document_type": document.document_type,
+            "legal_status": document.legal_status,
+            "published_at": document.published_at,
+            "first_seen_at": document.first_seen_at,
+            **relevance,
+        })
+    return matched
