@@ -3,18 +3,20 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 import re
 from datetime import date, datetime
 from urllib.parse import urljoin, urlparse
 
 import httpx
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.territory import Territory
 
 CATALOG_PAGE = "https://rosstat.gov.ru/opendata/7708234640-oktmo"
 OKATO_CATALOG_PAGE = "https://rosstat.gov.ru/opendata/7708234640-okato"
+GITHUB_RAW_BASE = "https://raw.githubusercontent.com/wokeeuplikethis/bms/main/backend/data/"
 USER_AGENT = "BMS/1.0 (territory catalog; official Rosstat open data)"
 MAX_CATALOG_BYTES = 30 * 1024 * 1024
 MIN_MUNICIPALITIES = 1000
@@ -292,6 +294,14 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             "is_active": True,
             "updated_at": func.now(),
         },
+        where=or_(
+            Territory.name.is_distinct_from(region_statement.excluded.name),
+            Territory.level != "region",
+            Territory.parent_code.is_distinct_from("RU"),
+            Territory.source_name.is_distinct_from(region_statement.excluded.source_name),
+            Territory.source_url.is_distinct_from(region_statement.excluded.source_url),
+            Territory.is_active.is_(False),
+        ),
     ))
     db.flush()
 
@@ -322,6 +332,14 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
                 "is_active": True,
                 "updated_at": func.now(),
             },
+            where=or_(
+                Territory.name.is_distinct_from(statement.excluded.name),
+                Territory.level != "municipality",
+                Territory.parent_code.is_distinct_from(statement.excluded.parent_code),
+                Territory.source_name.is_distinct_from("Росстат · ОКТМО"),
+                Territory.source_url.is_distinct_from(source_url),
+                Territory.is_active.is_(False),
+            ),
         ))
 
     # Deactivate entries removed from a validated full snapshot; never delete
@@ -367,26 +385,74 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
     }
 
 
+def _parse_normalized_catalog(payload: bytes) -> list[dict]:
+    if not payload or len(payload) > MAX_CATALOG_BYTES:
+        raise ValueError("Проверенный справочник ОКТМО пуст или превышает 30 МБ")
+    try:
+        decoded = payload.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Проверенный справочник ОКТМО имеет неверную кодировку") from exc
+    reader = csv.DictReader(io.StringIO(decoded), delimiter=";")
+    required = {"code", "name", "region_code", "region_name"}
+    if not required.issubset(set(reader.fieldnames or [])):
+        raise ValueError("Локальный справочник ОКТМО имеет неизвестный формат")
+    rows = [{
+        "code": row["code"],
+        "name": row["name"],
+        "region_code": row["region_code"],
+        "region_name": row["region_name"],
+    } for row in reader]
+    if len(rows) < MIN_MUNICIPALITIES:
+        raise ValueError("Проверенный справочник ОКТМО содержит слишком мало муниципальных записей")
+    if len({row["region_code"] for row in rows}) < MIN_REGIONS:
+        raise ValueError("Проверенный справочник ОКТМО содержит слишком мало регионов")
+    if len({row["code"] for row in rows}) != len(rows):
+        raise ValueError("Проверенный справочник ОКТМО содержит повторяющиеся коды")
+    if any(not row["name"] or not row["region_name"] for row in rows):
+        raise ValueError("В справочнике ОКТМО есть записи без наименования")
+    return rows
+
+
 def import_bundled_territory_catalog(db: Session) -> dict:
     from pathlib import Path
 
     catalog_path = Path(__file__).resolve().parents[2] / "data" / "oktmo.csv"
     if not catalog_path.is_file():
         raise ValueError("Проверенная версия ОКТМО ещё не включена в сборку приложения")
-    with catalog_path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter=";")
-        required = {"code", "name", "region_code", "region_name"}
-        if not required.issubset(set(reader.fieldnames or [])):
-            raise ValueError("Локальный справочник ОКТМО имеет неизвестный формат")
-        rows = [{
-            "code": row["code"],
-            "name": row["name"],
-            "region_code": row["region_code"],
-            "region_name": row["region_name"],
-        } for row in reader]
-    return import_oktmo_rows(
-        db, rows, "https://rosstat.gov.ru/opendata/7708234640-oktmo",
-    )
+    rows = _parse_normalized_catalog(catalog_path.read_bytes())
+    return import_oktmo_rows(db, rows, CATALOG_PAGE)
+
+
+def sync_territory_catalog_from_github(db: Session) -> dict:
+    headers = {"User-Agent": USER_AGENT, "Accept": "text/csv,application/json"}
+    with httpx.Client(
+        timeout=httpx.Timeout(30.0, connect=10.0),
+        follow_redirects=True,
+        trust_env=False,
+        headers=headers,
+    ) as client:
+        csv_response = client.get(GITHUB_RAW_BASE + "oktmo.csv")
+        csv_response.raise_for_status()
+        manifest_response = client.get(GITHUB_RAW_BASE + "oktmo-source.json")
+        manifest_response.raise_for_status()
+
+    payload = csv_response.content
+    manifest = json.loads(manifest_response.content)
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != manifest.get("sha256"):
+        raise ValueError("Контрольная сумма справочника ОКТМО не совпала; обновление отменено")
+    rows = _parse_normalized_catalog(payload)
+    if len(rows) != int(manifest.get("records", -1)):
+        raise ValueError("Число записей не совпало с манифестом ОКТМО; обновление отменено")
+    region_count = len({row["region_code"] for row in rows})
+    if region_count != int(manifest.get("regions", -1)):
+        raise ValueError("Число регионов не совпало с манифестом ОКТМО; обновление отменено")
+    result = import_oktmo_rows(db, rows, CATALOG_PAGE)
+    result["source_file"] = manifest.get("source_file")
+    result["source_updated"] = manifest.get("source_updated")
+    result["manifest_sha256"] = digest
+    return result
+
 
 def _get_rosstat_resource(client: httpx.Client, url: str) -> httpx.Response:
     current = url
