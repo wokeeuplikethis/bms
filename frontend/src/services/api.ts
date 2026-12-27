@@ -20,6 +20,7 @@ export interface Business {
   country_code: string; region_code: string | null; region_territory_code: string | null; municipality_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
 export interface Territory { code:string; name:string; level:"country"|"region"|"municipality"; parent_code:string|null; }
+export interface AdminUser {id:string;email:string;role:string;is_active:boolean;created_at:string;}
 export interface BusinessSignal {
   id:string; signal_type:"legal_change"|"publication"|"procurement"|"deadline";
   title:string; what_happened:string; why_relevant:string; recommended_action:string;
@@ -73,6 +74,15 @@ export interface ProcurementFeed { items:ProcurementNotice[]; profile_configured
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
+  users: () => request<AdminUser[]>("/auth/users"),
+  createInvitation: (email:string) => request<{id:string;email:string;invite_path:string;expires_at:string}>("/auth/invitations",{method:"POST",body:JSON.stringify({email})}),
+  setUserActive: (id:string,is_active:boolean) => request<{id:string;email:string;is_active:boolean}>("/auth/users/"+id+"/active",{method:"PATCH",body:JSON.stringify({is_active})}),
+  issuePasswordReset: (id:string) => request<{user_id:string;email:string;reset_path:string;expires_at:string}>("/auth/users/"+id+"/password-reset",{method:"POST"}),
+  inspectInvitation: (token:string) => request<{email:string;expires_at:string}>("/auth/invitations/"+token),
+  acceptInvitation: async (token:string,password:string) => {const result=await request<{user:User;csrf_token:string}>("/auth/invitations/accept",{method:"POST",body:JSON.stringify({token,password})});setCsrfToken(result.csrf_token);return result.user;},
+  inspectPasswordReset: (token:string) => request<{email:string;expires_at:string}>("/auth/password-reset/"+token),
+  completePasswordReset: async (token:string,password:string) => {const result=await request<{user:User;csrf_token:string}>("/auth/password-reset/complete",{method:"POST",body:JSON.stringify({token,password})});setCsrfToken(result.csrf_token);return result.user;},
+
   restore: async () => {
     const result = await request<{user:User;csrf_token:string}>("/auth/session");
     setCsrfToken(result.csrf_token);
