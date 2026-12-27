@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import re
 import socket
 import xml.etree.ElementTree as ET
@@ -27,8 +28,8 @@ def _safe_feed_url(source: LawSource) -> str:
         raise ValueError("Недопустимый адрес ленты")
     try:
         for result in socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM):
-            address = result[4][0]
-            if address.startswith(("127.", "10.", "192.168.", "169.254.", "::1", "fc", "fd", "fe80:")):
+            address = ipaddress.ip_address(result[4][0])
+            if not address.is_global:
                 raise ValueError("Лента разрешается во внутренний адрес")
     except socket.gaierror as exc:
         raise ValueError("Не удалось разрешить домен источника") from exc
