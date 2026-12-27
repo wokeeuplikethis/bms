@@ -17,8 +17,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export interface User { id: string; email: string; role: string; is_impersonating?: boolean; admin_email?: string | null; impersonated_business_id?: string | null; }
 export interface Business {
   id: string; legal_form: "IP" | "LEGAL_ENTITY"; display_name: string;
-  region_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
+  country_code: string; region_code: string | null; region_territory_code: string | null; municipality_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
+export interface Territory { code:string; name:string; level:"country"|"region"|"municipality"; parent_code:string|null; }
 export interface OkvedItem { code: string; name: string; is_primary: boolean; }
 export interface Okpd2SearchItem { code:string; name:string; parent_code:string|null; level:number; }
 export interface Okpd2CatalogStatus { source:string; source_url:string; automatic_updates:boolean; version:string|null; source_updated:string|null; synced_at:string|null; records:number; content_sha256:string|null; }
@@ -83,6 +84,12 @@ export const api = {
   okvedCatalogStatus: () => request<OkvedCatalogStatus>("/okved/catalog-status"),
   searchOkpd2: (q:string,limit=30) => request<Okpd2SearchItem[]>("/okpd2/search?q="+encodeURIComponent(q)+"&limit="+limit),
   okpd2CatalogStatus: () => request<Okpd2CatalogStatus>("/okpd2/catalog-status"),
+  territories: (level:"country"|"region"|"municipality",q="",parentCode?:string) => {
+    const params = new URLSearchParams({ level, limit:"100" });
+    if (q) params.set("q", q);
+    if (parentCode) params.set("parent_code", parentCode);
+    return request<Territory[]>("/applicability/territories?"+params.toString());
+  },
   territoryCatalogStatus: () => request<{source:string;source_url:string;counts:Record<string,number>}>("/applicability/territories/status"),
   syncTerritories: () => request<{regions_created:number;municipalities_created:number;updated:number;total_municipalities:number}>("/applicability/territories/sync",{method:"POST"}),
   syncOfficialOkpd2: () => request<Okpd2CatalogStatus & {imported:number}>("/okpd2/sync-official",{method:"POST"}),
