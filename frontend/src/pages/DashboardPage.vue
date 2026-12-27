@@ -15,6 +15,7 @@ import AdminAuditPanel from "../components/AdminAuditPanel.vue";
 import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
 import ApplicabilityRulesPanel from "../components/ApplicabilityRulesPanel.vue";
 import BusinessSetupWizard from "../components/BusinessSetupWizard.vue";
+import UsersManagementPanel from "../components/UsersManagementPanel.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -32,7 +33,7 @@ const error = ref("");
 const impersonationError = ref("");
 const impersonationBusy = ref(false);
 const showForm = ref(false);
-const adminSection = ref<"overview" | "businesses" | "sources" | "procurement" | "catalog" | "rules">("overview");
+const adminSection = ref<"overview" | "businesses" | "sources" | "procurement" | "catalog" | "rules" | "users">("overview");
 const adminNavCollapsed = ref(false);
 const editingId = ref<string | null>(null);
 
@@ -271,8 +272,8 @@ onMounted(() => {
       <div class="page-heading">
         <div>
           <p class="eyebrow">АДМИНИСТРИРОВАНИЕ BMS</p>
-          <h1>{{ adminSection === "overview" ? "Обзор системы" : adminSection === "businesses" ? "Бизнесы" : adminSection === "sources" ? "Законодательство" : adminSection === "procurement" ? "ЕИС и закупки" : "Справочники" }}</h1>
-          <p class="muted">{{ adminSection === "overview" ? "Состояние основных модулей и быстрый переход к управлению." : adminSection === "businesses" ? "Профили компаний и настройки персонального мониторинга." : adminSection === "sources" ? "Официальные правовые источники, новости и история сбора." : adminSection === "procurement" ? "Доступ ЕИС, машиночитаемые сведения, извещения и контракты." : "Классификаторы и справочные данные BMS." }}</p>
+          <h1>{{ adminSection === "overview" ? "Обзор системы" : adminSection === "businesses" ? "Бизнесы" : adminSection === "users" ? "Пользователи" : adminSection === "sources" ? "Законодательство" : adminSection === "procurement" ? "ЕИС и закупки" : "Справочники" }}</h1>
+          <p class="muted">{{ adminSection === "overview" ? "Состояние основных модулей и быстрый переход к управлению." : adminSection === "businesses" ? "Профили компаний и настройки персонального мониторинга." : adminSection === "users" ? "Приглашения, восстановление доступа и блокировка учётных записей." : adminSection === "sources" ? "Официальные правовые источники, новости и история сбора." : adminSection === "procurement" ? "Доступ ЕИС, машиночитаемые сведения, извещения и контракты." : "Классификаторы и справочные данные BMS." }}</p>
         </div>
         <button v-if="adminSection === 'businesses'" class="primary-button compact" @click="openCreateForm"><BmsIcon name="plus" :size="16" /> Добавить бизнес</button>
       </div>
@@ -281,6 +282,7 @@ onMounted(() => {
         <button class="admin-nav-toggle" type="button" :title="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" :aria-label="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="adminNavCollapsed = !adminNavCollapsed"><BmsIcon :name="adminNavCollapsed ? 'chevron-right' : 'chevron-left'" :size="17" /><span class="admin-nav-label">{{ adminNavCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
         <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon"><BmsIcon name="dashboard" :size="19" /></span><span class="admin-nav-label">Обзор</span></button>
         <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon"><BmsIcon name="building" :size="19" /></span><span class="admin-nav-label">Бизнесы</span></button>
+        <button :class="{ active: adminSection === 'users' }" @click="adminSection = 'users'"><span class="admin-nav-icon"><BmsIcon name="users" :size="19" /></span><span class="admin-nav-label">Пользователи</span></button>
         <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon"><BmsIcon name="file" :size="19" /></span><span class="admin-nav-label">Законодательство</span></button>
         <button :class="{ active: adminSection === 'procurement' }" @click="adminSection = 'procurement'"><span class="admin-nav-icon"><BmsIcon name="orders" :size="19" /></span><span class="admin-nav-label">ЕИС и закупки</span></button>
         <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon"><BmsIcon name="book-open" :size="19" /></span><span class="admin-nav-label">Справочники</span></button>
@@ -289,6 +291,7 @@ onMounted(() => {
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><TerritoryCatalogPanel /><OkvedCatalogImport /><Okpd2CatalogImport /></div>
       <ApplicabilityRulesPanel v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'rules'" />
+      <UsersManagementPanel v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'users'" />
       <LegislationPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" :can-sync="true" />
       <LegalChangeReviewPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
       <AdminAuditPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
