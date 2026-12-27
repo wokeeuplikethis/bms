@@ -98,6 +98,8 @@ def parse_feed(payload: bytes) -> list[dict]:
             "published_at": _parse_date(published),
             "raw_metadata": {"feed_date": published[:100]},
         })
+    if not parsed_items:
+        raise ValueError("RSS/Atom содержит записи, но в них отсутствуют обязательные title/link/id")
     return parsed_items
 
 
