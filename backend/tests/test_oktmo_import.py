@@ -65,7 +65,7 @@ def test_parse_rosstat_positional_oktmo_export():
             "code": "01512000",
             "name": "Залесовский муниципальный округ",
             "region_code": "01",
-            "region_name": "Алтайского края",
+            "region_name": "Алтайский край",
         },
         {
             "code": "01601402",
