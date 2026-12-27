@@ -12,7 +12,7 @@ from app.models.business import OkvedCode
 
 logger = logging.getLogger(__name__)
 SOURCE_URL = "https://rosstat.gov.ru/storage/mediabank/data-20261001T1110-structure-20180402T1704.csv"
-CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
+CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
 
 def _decode(raw: bytes) -> str:
     for encoding in ("utf-8-sig", "cp1251"):
@@ -25,7 +25,7 @@ def _decode(raw: bytes) -> str:
 def _extract_rows(content: str) -> list[tuple[str, str]]:
     sample = content[:8192]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\\t")
+        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
     except csv.Error:
         dialect = csv.excel
     reader = csv.DictReader(io.StringIO(content), dialect=dialect)
