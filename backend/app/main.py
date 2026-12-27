@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import auth, businesses, legislation, okved
 from app.services.okved_import import import_bundled_catalog
+from app.services.source_scheduler import start_source_scheduler, stop_source_scheduler
 from app.core.config import settings
 
 app = FastAPI(title="BMS API", version="0.2.0", description="Business Monitoring System API")
@@ -25,6 +26,16 @@ app.include_router(legislation.router, prefix="/api/v1")
 
 
 @app.on_event("startup")
+def start_background_jobs():
+    start_source_scheduler()
+    apply_bundled_okved_catalog()
+
+
+@app.on_event("shutdown")
+def stop_background_jobs():
+    stop_source_scheduler()
+
+
 def apply_bundled_okved_catalog():
     try:
         import_bundled_catalog()
