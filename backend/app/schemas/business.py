@@ -18,6 +18,8 @@ class BusinessUpdate(BaseModel):
     legal_form: LegalForm | None = None
     display_name: str | None = Field(default=None, min_length=2, max_length=250)
     region_code: str | None = Field(default=None, max_length=16)
+    region_territory_code: str | None = Field(default=None, max_length=32)
+    municipality_code: str | None = Field(default=None, max_length=32)
     municipality: str | None = Field(default=None, max_length=160)
     tax_regime: str | None = Field(default=None, max_length=64)
     has_employees: bool | None = None
