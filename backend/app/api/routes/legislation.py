@@ -94,7 +94,7 @@ def list_business_feed(
             "source_id": str(document.source_id),
             "source_name": source_name,
             "title": document.title,
-            "summary": document.summary,
+            "summary": document.summary[:1800] if document.summary else None,
             "document_url": document.document_url,
             "document_type": document.document_type,
             "legal_status": document.legal_status,
