@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -113,7 +114,7 @@ def start_impersonation(
     csrf = secrets.token_urlsafe(32)
     session.impersonated_user_id = target.id
     session.impersonated_business_id = business.id
-    session.impersonation_started_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    session.impersonation_started_at = datetime.now(timezone.utc)
     session.csrf_hash = digest(csrf)
     db.commit()
     return AuthResponse(
