@@ -244,7 +244,6 @@ def sync_okpd2_tzv_supplement(db: Session) -> int:
         parsed = urlparse(file_url)
         if parsed.scheme != "https" or parsed.hostname != "business.rosstat.gov.ru":
             raise ValueError("Ссылка на справочник ведёт за пределы официального домена Росстата")
-        response = client.get(file_url)
         if not file_url.lower().split("?")[0].endswith(".xlsx"):
             raise ValueError("Росстат вернул ссылку не на XLSX-справочник")
         response = client.get(file_url)
