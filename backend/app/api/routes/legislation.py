@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -13,6 +13,7 @@ from app.models.legislation import LawSource, LegalDocument
 from app.models.legal_text import LegalChunk, LegalDocumentVersion, LegalChange
 from app.models.procurement import ProcurementProfile
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
+from app.schemas.legal_review import LegalChangeVerificationPayload
 from app.services.source_sync import sync_source
 from app.services.business_relevance import match_business_document
 
@@ -328,3 +329,80 @@ def list_business_legal_changes(
             "detected_at": change.detected_at,
         })
     return results
+
+
+@router.get("/admin/changes")
+def list_legal_changes_for_review(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    verified: bool | None = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    query = db.query(
+        LegalChange,
+        LegalDocument,
+        LawSource.name.label("source_name"),
+    ).join(
+        LegalDocument, LegalDocument.id == LegalChange.document_id
+    ).join(
+        LawSource, LawSource.id == LegalDocument.source_id
+    ).filter(
+        LegalDocument.document_type == "normative_base_text",
+    )
+    if verified is not None:
+        query = query.filter(LegalChange.is_verified.is_(verified))
+    rows = query.order_by(
+        LegalChange.is_verified.asc(),
+        LegalChange.detected_at.desc(),
+    ).offset(offset).limit(limit).all()
+    return [{
+        "id": str(change.id),
+        "document_title": document.title,
+        "source_name": source_name,
+        "document_url": document.document_url,
+        "section_path": change.section_path,
+        "change_type": change.change_type,
+        "summary": change.summary,
+        "before_text": change.before_text,
+        "after_text": change.after_text,
+        "effective_from": change.effective_from,
+        "is_verified": change.is_verified,
+        "verified_at": change.verified_at,
+        "verification_note": change.verification_note,
+        "detected_at": change.detected_at,
+    } for change, document, source_name in rows]
+
+
+@router.patch("/admin/changes/{change_id}/verification")
+def verify_legal_change(
+    change_id: str,
+    payload: LegalChangeVerificationPayload,
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    change = db.query(LegalChange).filter(LegalChange.id == change_id).first()
+    if change is None:
+        raise HTTPException(status_code=404, detail="Legal change not found")
+    note = payload.verification_note.strip() if payload.verification_note else None
+    if payload.is_verified and (note is None or len(note) < 10):
+        raise HTTPException(
+            status_code=422,
+            detail="Для подтверждения укажите основание проверки (не менее 10 символов).",
+        )
+    change.is_verified = payload.is_verified
+    change.verification_note = note
+    change.verified_by_user_id = user.id if payload.is_verified else None
+    change.verified_at = datetime.now(timezone.utc) if payload.is_verified else None
+    db.commit()
+    db.refresh(change)
+    return {
+        "id": str(change.id),
+        "is_verified": change.is_verified,
+        "verified_at": change.verified_at,
+        "verification_note": change.verification_note,
+    }
