@@ -16,17 +16,17 @@ import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
 import ApplicabilityRulesPanel from "../components/ApplicabilityRulesPanel.vue";
 import BusinessSetupWizard from "../components/BusinessSetupWizard.vue";
 import UsersManagementPanel from "../components/UsersManagementPanel.vue";
+import { useBusinessSelection } from "../composables/useBusinessSelection";
 
 const router = useRouter();
 const route = useRoute();
 const initialOwnerSection = computed(() => (route.meta.section as "today"|"changes"|"orders"|"risks"|"tasks"|"search"|"digest"|"profile") || "today");
 const user = ref<User | null>(null);
 const businesses = ref<Business[]>([]);
-const activeBusinessId = ref<string | null>(localStorage.getItem("bms-active-business-id"));
-const activeBusiness = computed(() => businesses.value.find(item => item.id === activeBusinessId.value) || businesses.value[0] || null);
+const { activeBusinessId, activeBusiness, reconcile: reconcileActiveBusiness } = useBusinessSelection(businesses);
 const setupBusinessId = ref<string | null>(null);
 const setupBusinessName = ref("");
-watch(activeBusinessId, value => { if (value) localStorage.setItem("bms-active-business-id", value); else localStorage.removeItem("bms-active-business-id"); });
+
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -136,7 +136,7 @@ async function load() {
   try {
     user.value = await api.restore();
     businesses.value = await api.businesses();
-    if (!businesses.value.some(item => item.id === activeBusinessId.value)) activeBusinessId.value = businesses.value[0]?.id ?? null;
+    reconcileActiveBusiness();
     const pendingSetup = localStorage.getItem("bms-setup-business-id");
     const pendingBusiness = businesses.value.find(item => item.id === pendingSetup);
     if (pendingBusiness) { setupBusinessId.value = pendingBusiness.id; setupBusinessName.value = pendingBusiness.display_name; }
