@@ -254,7 +254,5 @@ onMounted(load);
   .how-it-works { padding:16px; }
 }
 
-<style scoped>
 .source-controls{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:12px 0}.source-controls label{display:grid;gap:5px;font-size:10px;color:var(--muted)}.source-controls select{min-width:105px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:7px 9px;font:inherit;font-size:11px}
-</style>
 </style>
