@@ -1,23 +1,25 @@
 import csv
 import io
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from html import escape
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import or_
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.models.business import Business, BusinessOkved
 from app.models.identity import User
-from app.models.legal_text import LegalChange
-from app.models.legislation import LawSource, LegalDocument
-from app.models.procurement import ProcurementProfile
-from app.models.procurement_data import ProcurementNotice, ProcurementSource
-from app.services.business_relevance import match_business_document
-from app.api.routes.risks import get_business_risks
+from app.services.weekly_digest import build_weekly_rows
 
 router = APIRouter(prefix="/exports", tags=["business exports"])
 
@@ -31,122 +33,20 @@ def _safe_cell(value):
     return text
 
 
+def _rows_or_404(business_id: UUID, user: User, db: Session):
+    result = build_weekly_rows(business_id, user, db)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+    return result
+
+
 @router.get("/businesses/{business_id}/weekly.csv")
-def export_weekly_digest(
+def export_weekly_digest_csv(
     business_id: UUID,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    business = db.query(Business).filter(
-        Business.id == business_id,
-        Business.owner_user_id == user.id,
-    ).first()
-    if business is None:
-        raise HTTPException(status_code=404, detail="Business profile not found")
-
-    now = datetime.now(timezone.utc)
-    since = now - timedelta(days=7)
-    rows: list[list[str]] = [
-        ["Раздел", "Дата", "Название", "Статус проверки", "Основание / совпадение", "Краткое содержание / действие", "Первоисточник"]
-    ]
-
-    okved_codes = [
-        row[0] for row in db.query(BusinessOkved.okved_code)
-        .filter(BusinessOkved.business_id == business.id).all()
-    ]
-    publications = db.query(
-        LegalDocument, LawSource.name.label("source_name")
-    ).join(
-        LawSource, LawSource.id == LegalDocument.source_id
-    ).filter(
-        LegalDocument.document_type != "normative_base_text",
-        or_(LegalDocument.published_at >= since, LegalDocument.first_seen_at >= since),
-    ).order_by(LegalDocument.published_at.desc().nullslast()).limit(500).all()
-    for document, source_name in publications:
-        relevance = match_business_document(
-            document.title, document.summary, okved_codes,
-            business.tax_regime, business.municipality,
-        )
-        if not relevance:
-            continue
-        rows.append([
-            "Публикация",
-            (document.published_at or document.first_seen_at).isoformat(),
-            document.title,
-            document.legal_status,
-            relevance.get("relevance_reason", ""),
-            document.summary or "",
-            document.document_url,
-        ])
-
-    profile = db.query(ProcurementProfile).filter(
-        ProcurementProfile.business_id == business.id
-    ).first()
-    if profile:
-        laws = {"44_fz", "223_fz"} if profile.procurement_law == "both" else {profile.procurement_law}
-        conditions = []
-        if "44_fz" in laws:
-            conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
-        if "223_fz" in laws:
-            conditions.append(LegalDocument.title.ilike("%223-ФЗ%"))
-        if conditions:
-            changes = db.query(
-                LegalChange, LegalDocument, LawSource.name.label("source_name")
-            ).join(
-                LegalDocument, LegalDocument.id == LegalChange.document_id
-            ).join(
-                LawSource, LawSource.id == LegalDocument.source_id
-            ).filter(
-                LegalDocument.document_type == "normative_base_text",
-                LegalChange.detected_at >= since,
-                or_(*conditions),
-            ).order_by(LegalChange.detected_at.desc()).limit(300).all()
-            for change, document, source_name in changes:
-                rows.append([
-                    "Изменение законодательства",
-                    change.detected_at.isoformat(),
-                    document.title + " · " + change.section_path,
-                    "Проверено" if change.is_verified else "Ожидает проверки",
-                    change.change_type,
-                    change.summary or change.after_text or change.before_text or "",
-                    document.document_url,
-                ])
-
-        source = db.query(ProcurementSource).filter(
-            ProcurementSource.slug == "eis-machine-readable"
-        ).first()
-        if source and source.is_enabled and source.access_status == "connected" and profile.okpd2_codes:
-            notices = db.query(ProcurementNotice).filter(
-                ProcurementNotice.source_id == source.id,
-                ProcurementNotice.published_at >= since,
-            ).order_by(ProcurementNotice.published_at.desc()).limit(1000).all()
-            wanted = {str(code).strip() for code in profile.okpd2_codes}
-            for notice in notices:
-                matched = sorted(wanted.intersection({str(code).strip() for code in notice.okpd2_codes or []}))
-                if not matched:
-                    continue
-                rows.append([
-                    "Закупка",
-                    (notice.published_at or notice.fetched_at).isoformat(),
-                    notice.title,
-                    notice.status,
-                    "ОКПД2: " + ", ".join(matched),
-                    "Заказчик: " + (notice.customer_name or "не указан") + "; цена: " + (str(notice.initial_price) if notice.initial_price is not None else "не указана") + "; срок подачи: " + (notice.application_deadline.isoformat() if notice.application_deadline else "не указан"),
-                    notice.notice_url,
-                ])
-
-    risk_feed = get_business_risks(business_id, user, db)
-    for item in risk_feed.get("items", []):
-        rows.append([
-            "Сигнал мониторинга",
-            str(item.get("effective_from") or risk_feed["assessment_at"].isoformat()),
-            item.get("title", ""),
-            item.get("verification_state", ""),
-            "; ".join(item.get("match_reasons") or []),
-            item.get("action", ""),
-            item.get("source_url", "") or "",
-        ])
-
+    since, now, rows = _rows_or_404(business_id, user, db)
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_MINIMAL, lineterminator="\r\n")
     writer.writerow(["BMS — недельный дайджест", "Период", since.date().isoformat(), now.date().isoformat()])
@@ -157,5 +57,112 @@ def export_weekly_digest(
     return StreamingResponse(
         iter([content]),
         media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="' + filename + '"'},
+    )
+
+
+@router.get("/businesses/{business_id}/weekly.xlsx")
+def export_weekly_digest_xlsx(
+    business_id: UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    since, now, rows = _rows_or_404(business_id, user, db)
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Недельный дайджест"
+    sheet.append(["BMS — недельный дайджест"])
+    sheet.append(["Период", since.date().isoformat(), "—", now.date().isoformat()])
+    sheet.append([])
+    for row in rows:
+        sheet.append([_safe_cell(value) for value in row])
+    sheet.freeze_panes = "A4"
+    sheet.auto_filter.ref = "A4:G" + str(sheet.max_row)
+    for cell in sheet[4]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="252535")
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    widths = [24, 24, 48, 24, 38, 70, 52]
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[chr(64 + index)].width = width
+    for row in sheet.iter_rows(min_row=5):
+        for cell in row:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+    output = io.BytesIO()
+    workbook.save(output)
+    filename = "bms-weekly-digest-" + now.date().isoformat() + ".xlsx"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="' + filename + '"'},
+    )
+
+
+@router.get("/businesses/{business_id}/weekly.pdf")
+def export_weekly_digest_pdf(
+    business_id: UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    since, now, rows = _rows_or_404(business_id, user, db)
+    font_regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    try:
+        pdfmetrics.registerFont(TTFont("BMSDejaVu", font_regular))
+        pdfmetrics.registerFont(TTFont("BMSDejaVu-Bold", font_bold))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="PDF-шрифт недоступен на сервере") from exc
+
+    buffer = io.BytesIO()
+    document = SimpleDocTemplate(
+        buffer, pagesize=landscape(A4),
+        rightMargin=24, leftMargin=24, topMargin=24, bottomMargin=24,
+        title="BMS — недельный дайджест",
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "BMSTitle", parent=styles["Title"], fontName="BMSDejaVu-Bold",
+        fontSize=16, leading=20, textColor=colors.HexColor("#20202B"), spaceAfter=8,
+    )
+    small_style = ParagraphStyle(
+        "BMSSmall", parent=styles["Normal"], fontName="BMSDejaVu",
+        fontSize=7, leading=9, wordWrap="CJK",
+    )
+    header_style = ParagraphStyle(
+        "BMSHeader", parent=small_style, fontName="BMSDejaVu-Bold",
+        textColor=colors.white,
+    )
+    story = [
+        Paragraph("BMS — недельный дайджест", title_style),
+        Paragraph("Период: " + since.date().isoformat() + " — " + now.date().isoformat(), small_style),
+        Spacer(1, 12),
+    ]
+    table_data = []
+    for row_index, row in enumerate(rows):
+        style = header_style if row_index == 0 else small_style
+        table_data.append([Paragraph(escape(_safe_cell(value)), style) for value in row])
+    table = Table(
+        table_data,
+        colWidths=[72, 72, 130, 72, 105, 190, 100],
+        repeatRows=1,
+        hAlign="LEFT",
+    )
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#29293A")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#D7D7DE")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F4F4F7")]),
+    ]))
+    story.append(table)
+    document.build(story)
+    filename = "bms-weekly-digest-" + now.date().isoformat() + ".pdf"
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="' + filename + '"'},
     )
