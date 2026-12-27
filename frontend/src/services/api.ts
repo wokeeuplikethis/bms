@@ -24,6 +24,16 @@ export interface OkvedCatalogStatus {
   source: string; automatic_updates: boolean; version: string | null;
   synced_at: string | null; source_updated?: string | null; records: number;
 }
+export interface LawSource {
+  id: string; slug: string; name: string; owner: string; source_type: string;
+  content_class: string; access_mode: string; website_url: string; is_enabled: boolean;
+  polling_interval_minutes: number; last_checked_at: string | null; last_success_at: string | null; last_error: string | null;
+}
+export interface LegalDocument {
+  id: string; source_id: string; source_name: string; title: string; summary: string | null;
+  document_url: string; document_type: string; legal_status: string; published_at: string | null; first_seen_at: string;
+}
+export interface SourceSyncResult { source: string; status: string; items_seen?: number; items_created?: number; items_updated?: number; error?: string; }
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
@@ -58,4 +68,7 @@ export const api = {
     }
     return response.json() as Promise<{ imported: number; total: number }>;
   },
+  legislationSources: () => request<LawSource[]>("/legislation/sources"),
+  legalDocuments: () => request<LegalDocument[]>("/legislation/documents"),
+  syncLegislation: () => request<{results:SourceSyncResult[]}>("/legislation/sync",{method:"POST"}),
 };
