@@ -4,9 +4,10 @@ import { useRouter } from "vue-router";
 import OkvedEditor from "./OkvedEditor.vue";
 import Okpd2Editor from "./Okpd2Editor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed, type RiskFeed, type RiskItem, type BusinessSignal } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed, type RiskFeed, type RiskItem } from "../services/api";
 import TodayPanel from "./TodayPanel.vue";
 import TasksDeadlinesPanel from "./TasksDeadlinesPanel.vue";
+import { useBusinessSignals } from "../composables/useBusinessSignals";
 
 type Section = "today" | "changes" | "orders" | "risks" | "tasks" | "search" | "digest" | "profile";
 const props = defineProps<{ business: Business; initialSection?: Section }>();
@@ -36,11 +37,7 @@ function selectSection(section: Section) {
 }
 watch(() => props.initialSection, section => { if (section) activeSection.value = section; });
 
-const signals = ref<BusinessSignal[]>([]);
-const signalsLoading = ref(false);
-const signalsError = ref("");
-const todayDataStatus = ref<Array<{kind:string;label:string}>>([]);
-const todayNewThisWeek = ref(0);
+const { signals, loading: signalsLoading, error: signalsError, dataStatus: todayDataStatus, newThisWeek: todayNewThisWeek, load: loadSignals, reset: resetSignals } = useBusinessSignals(() => props.business.id);
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
 const feedError = ref("");
@@ -281,22 +278,8 @@ function formatMoney(value: number | null) {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(value);
 }
 
-async function loadSignals() {
-  signalsLoading.value = true;
-  signalsError.value = "";
-  try {
-    signals.value = await api.businessSignals(props.business.id);
-    const today = await api.todayOverview(props.business.id);
-    todayDataStatus.value = today.data_status;
-    todayNewThisWeek.value = today.new_this_week;
-  } catch (error) {
-    signalsError.value = error instanceof Error ? error.message : "Не удалось загрузить задачи и сигналы";
-  } finally {
-    signalsLoading.value = false;
-  }
-}
 async function loadWorkspace() {
-  signals.value = [];
+  resetSignals();
   await Promise.all([loadFeed(), loadLegalChanges(), loadProcurementProfile()]);
   await loadSignals();
 }
