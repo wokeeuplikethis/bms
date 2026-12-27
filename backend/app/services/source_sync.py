@@ -297,7 +297,7 @@ def sync_source(db: Session, source: LawSource) -> dict:
             else:
                 if document.content_hash != digest:
                     updated += 1
-                    affected_document_ids.append(document.id)
+                    affected_documents.append(document)
                 document.title = item["title"]
                 document.summary = item["summary"]
                 document.document_url = item["url"]
