@@ -21,6 +21,11 @@ export interface Business {
 }
 export const api = {
   me: () => request<User>("/auth/me"),
+  restore: async () => {
+    const result = await request<{user:User;csrf_token:string}>("/auth/session");
+    setCsrfToken(result.csrf_token);
+    return result.user;
+  },
   login: async (email: string, password: string) => {
     const result = await request<{user:User;csrf_token:string}>("/auth/login",{method:"POST",body:JSON.stringify({email,password})});
     setCsrfToken(result.csrf_token); return result.user;
