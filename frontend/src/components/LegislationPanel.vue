@@ -2,6 +2,8 @@
 import { onMounted, ref } from "vue";
 import { api, type LawSource, type LegalDocument } from "../services/api";
 
+withDefaults(defineProps<{ canSync?: boolean }>(), { canSync: false });
+
 const sources = ref<LawSource[]>([]);
 const documents = ref<LegalDocument[]>([]);
 const loading = ref(true);
@@ -77,7 +79,7 @@ onMounted(load);
         <p class="eyebrow">ПРАВОВОЙ МОНИТОРИНГ</p>
         <h2>Источники и публикации</h2>
       </div>
-      <button class="primary-button compact" :disabled="syncing || loading" @click="syncNow">
+      <button v-if="canSync" class="primary-button compact" :disabled="syncing || loading" @click="syncNow">
         {{ syncing ? "Проверяем…" : "Проверить сейчас" }}
       </button>
     </div>
