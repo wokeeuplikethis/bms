@@ -3,7 +3,7 @@ import type { Component } from "vue";
 import {
   Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, Database,
   ChevronRight, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
-  Plus, RadioTower, RefreshCw, Search, Settings2, ShieldAlert, ShoppingBag, SlidersHorizontal,
+  Plus, RadioTower, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, ShoppingBag, SlidersHorizontal,
   Sun,
 } from "lucide-vue-next";
 
@@ -17,6 +17,7 @@ const icons: Record<string, Component> = {
   activity: Activity,
   "arrow-up-right": ArrowUpRight,
   database: Database,
+  "alert-circle": CircleAlert,
   plus: Plus,
   "book-open": BookOpen,
   building: Building2,
@@ -33,6 +34,7 @@ const icons: Record<string, Component> = {
   search: Search,
   settings: Settings2,
   risks: ShieldAlert,
+  "shield-check": ShieldCheck,
   orders: ShoppingBag,
   filters: SlidersHorizontal,
   sun: Sun,
