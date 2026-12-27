@@ -1,7 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import re
+from datetime import date
+from uuid import UUID
 from difflib import SequenceMatcher
+
+from sqlalchemy.orm import Session
+
+from app.models.legislation import LegalDocument
+from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange
 
 
 ARTICLE_RE = re.compile(
@@ -109,3 +117,99 @@ def diff_legal_sections(previous: list[dict], current: list[dict]) -> list[dict]
             "summary": f"Изменён текст структурной единицы {section_path} (сходство редакций: {similarity:.0%}).",
         })
     return changes
+
+
+
+def store_legal_snapshot(
+    db: Session,
+    document_id: UUID,
+    full_text: str,
+    source_url: str,
+    *,
+    version_label: str | None = None,
+    published_at=None,
+    effective_from: date | None = None,
+    effective_to: date | None = None,
+    legal_status: str = "unverified",
+) -> dict:
+    """Persist an immutable source snapshot, structural chunks and mechanical diffs."""
+    if legal_status not in {"in_force", "repealed", "project", "unverified"}:
+        raise ValueError("Unsupported legal status")
+    document = db.get(LegalDocument, document_id)
+    if document is None:
+        raise ValueError("Legal document not found")
+    normalized_text = full_text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized_text:
+        raise ValueError("Legal document text is empty")
+
+    content_hash = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+    existing = db.query(LegalDocumentVersion).filter(
+        LegalDocumentVersion.document_id == document_id,
+        LegalDocumentVersion.content_hash == content_hash,
+    ).first()
+    if existing is not None:
+        return {"created": False, "version_id": str(existing.id), "chunks": 0, "changes": 0}
+
+    previous = db.query(LegalDocumentVersion).filter(
+        LegalDocumentVersion.document_id == document_id
+    ).order_by(LegalDocumentVersion.retrieved_at.desc()).first()
+
+    version = LegalDocumentVersion(
+        document_id=document_id,
+        version_label=version_label,
+        content_hash=content_hash,
+        source_url=source_url,
+        full_text=normalized_text,
+        published_at=published_at,
+        effective_from=effective_from,
+        effective_to=effective_to,
+        legal_status=legal_status,
+    )
+    db.add(version)
+    db.flush()
+
+    chunks = split_legal_text(normalized_text)
+    for item in chunks:
+        db.add(LegalChunk(
+            document_id=document_id,
+            version_id=version.id,
+            section_path=item["section_path"],
+            article_number=item["article_number"],
+            part_number=item["part_number"],
+            heading=item["heading"],
+            content=item["content"],
+            ordinal=item["ordinal"],
+            effective_from=effective_from,
+            effective_to=effective_to,
+            legal_status=legal_status,
+            source_url=source_url,
+        ))
+
+    changes = []
+    if previous is not None:
+        previous_chunks = db.query(LegalChunk).filter(
+            LegalChunk.version_id == previous.id
+        ).all()
+        old_sections = [{"section_path": item.section_path, "content": item.content} for item in previous_chunks]
+        changes = diff_legal_sections(old_sections, chunks)
+        for item in changes:
+            db.add(LegalChange(
+                document_id=document_id,
+                previous_version_id=previous.id,
+                current_version_id=version.id,
+                section_path=item["section_path"],
+                change_type=item["change_type"],
+                before_text=item["before_text"],
+                after_text=item["after_text"],
+                summary=item["summary"],
+                effective_from=effective_from,
+                is_verified=False,
+            ))
+
+    db.flush()
+    return {
+        "created": True,
+        "version_id": str(version.id),
+        "chunks": len(chunks),
+        "changes": len(changes),
+    }
