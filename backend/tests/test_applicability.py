@@ -151,3 +151,24 @@ def test_document_for_unselected_procurement_law_is_excluded():
         ),
     )
     assert result["status"] == "not_relevant"
+
+
+
+def test_unknown_procurement_participation_is_insufficient_data_not_a_match():
+    procurement_rule = rule(
+        conditions={"procurement_participation": ["planning", "participating"]},
+        include_terms=["44-фз"],
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 44-ФЗ"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="unknown",
+            okpd2_codes=[],
+        ),
+    )
+    assert result["status"] == "insufficient_data"
+    assert result["matched_rules"] == []
+    assert "участие в закупках" in result["missing_fields"]
