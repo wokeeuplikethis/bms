@@ -5,7 +5,7 @@ from sqlalchemy.dialects import postgresql
 import uuid
 
 revision = "0007_cbr_rss"
-down_revision = "0006_minfin_rss"
+down_revision = "0007_pause_unreachable_sources"
 branch_labels = None
 depends_on = None
 
