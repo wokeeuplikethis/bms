@@ -12,6 +12,8 @@ class LawSourceResponse(BaseModel):
     content_class: str
     access_mode: str
     website_url: str
+    default_territory_level: str = "unknown"
+    default_territory_code: str | None = None
     is_enabled: bool
     polling_interval_minutes: int
     last_checked_at: datetime | None
