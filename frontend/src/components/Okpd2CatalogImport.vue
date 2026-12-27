@@ -33,8 +33,8 @@ onMounted(load);
         <div><span>Версия источника</span><strong>{{ status?.version || "Не указана" }}</strong></div>
         <div><span>Последний импорт</span><strong>{{ formatDate(status?.synced_at) }}</strong></div>
       </div>
-      <p class="muted source-note">Источник: <a href="https://rosstat.gov.ru/classification" target="_blank" rel="noopener noreferrer">официальный раздел классификаторов Росстата</a>. Импортируйте полный CSV-файл с колонками кода и наименования. Старые позиции сохраняются в базе и помечаются неактивными.</p>
-      <label class="upload-label">Загрузить CSV-каталог<input type="file" accept=".csv,text/csv" :disabled="uploading" @change="upload" /></label>
+      <p class="muted source-note">Полный классификатор: <a href="https://rosstat.gov.ru/classification" target="_blank" rel="noopener noreferrer">Росстат · ОКПД2 (RAR)</a>. Дополнительный справочник: <a href="https://business.rosstat.gov.ru/upload/iblock/5d9/923cdj5o0d9ruqnewt4bv4n8vt43gn60.xlsx" target="_blank" rel="noopener noreferrer">XLSX Росстата · ТЗВ-2026</a>. Полный CSV заменяет текущий снимок; XLSX ТЗВ добавляется как дополнение.</p>
+      <label class="upload-label">Загрузить CSV или XLSX-каталог<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="uploading" @change="upload" /></label>
       <p v-if="uploading" class="muted">Проверяем и импортируем каталог…</p><p v-if="success" class="success">{{ success }}</p><p v-if="error" class="error">{{ error }}</p>
     </template>
   </section>
