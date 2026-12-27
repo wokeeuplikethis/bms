@@ -41,6 +41,7 @@ export interface LegalChunkSearchResult { id:string; document_id:string; documen
 export interface LegalChangeItem { id:string; document_title:string; source_name:string; document_url:string; version_label:string|null; section_path:string; change_type:string; summary:string|null; before_text:string|null; after_text:string|null; effective_from:string|null; effective_state:"in_force"|"future"|"date_unverified"; is_verified:boolean; verified_at:string|null; verification_note:string|null; detected_at:string; }
 export interface AdminLegalChangeItem { id:string; document_title:string; source_name:string; document_url:string; section_path:string; change_type:string; summary:string|null; before_text:string|null; after_text:string|null; effective_from:string|null; is_verified:boolean; verified_at:string|null; verification_note:string|null; detected_at:string; }
 export interface RiskItem { id:string; kind:string; severity:"critical"|"high"|"medium"|"low"|"info"; title:string; description:string; action:string; source_url:string|null; effective_from:string|null; verification_state:string; source_name?:string; section_path?:string|null; match_reasons:string[]; }
+export interface AdminAuditItem { id:string; actor_email:string|null; action:string; entity_type:string; entity_id:string|null; details:Record<string,unknown>; created_at:string; }
 export interface NotificationItem { id:string; business_id:string|null; kind:string; severity:string; title:string; body:string; payload:Record<string,unknown>; created_at:string; read_at:string|null; }
 export interface NotificationPreferences { weekly_digest_enabled:boolean; urgent_risks_enabled:boolean; }
 export interface NotificationFeed { items:NotificationItem[]; unread_count:number; preferences:NotificationPreferences; }
@@ -110,6 +111,7 @@ export const api = {
   saveProcurementProfile: (businessId:string,payload:Omit<ProcurementProfile,"business_id">) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`,{method:"PUT",body:JSON.stringify(payload)}),
   procurementNotices: (businessId:string) => request<ProcurementFeed>(`/procurements/businesses/${businessId}/notices`),
   businessRisks: (businessId:string) => request<RiskFeed>("/risks/businesses/"+businessId),
+  adminAudit: () => request<AdminAuditItem[]>("/legislation/admin/audit?limit=100"),
   notifications: () => request<NotificationFeed>("/notifications"),
   markNotificationRead: (id:string) => request<{id:string;read_at:string}>("/notifications/"+id+"/read",{method:"POST"}),
   markAllNotificationsRead: () => request<{updated:number}>("/notifications/read-all",{method:"POST"}),
