@@ -13,6 +13,7 @@ from app.models.applicability import ApplicabilityResult, ApplicabilityRule
 from app.models.identity import User
 from app.models.territory import Territory
 from app.services.audit import record_admin_audit
+from app.services.oktmo_import import sync_territory_catalog
 
 router = APIRouter(prefix="/applicability", tags=["applicability"])
 
@@ -121,3 +122,23 @@ def territory_catalog_status(user: User = Depends(get_current_user), db: Session
     del user
     rows = db.query(Territory.level, func.count(Territory.code)).filter(Territory.is_active.is_(True)).group_by(Territory.level).all()
     return {"source": "Росстат · ОКТМО", "source_url": "https://rosstat.gov.ru/opendata/7708234640-oktmo", "counts": {level: count for level, count in rows}}
+
+
+
+@router.post("/territories/sync")
+def sync_territories(
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    _require_admin(user)
+    try:
+        result = sync_territory_catalog(db)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=502, detail="Не удалось обновить справочник ОКТМО с сайта Росстата") from exc
+    record_admin_audit(db, user.id, "territories.synced", "territories", None, result)
+    db.commit()
+    return result
