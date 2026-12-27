@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { api, type BusinessSignal } from "../services/api";
-const props=defineProps<{businessId:string;signals:BusinessSignal[];loading:boolean}>();
+const props=defineProps<{businessId:string;signals:BusinessSignal[];loading:boolean;error?:string}>();
 const emit=defineEmits<{refresh:[]}>();
 const filter=ref<"all"|"new"|"in_progress"|"completed"|"not_relevant">("all");
 const filterOptions=[{id:"all" as const,label:"Все"},{id:"new" as const,label:"Новые"},{id:"in_progress" as const,label:"В работе"},{id:"completed" as const,label:"Выполненные"},{id:"not_relevant" as const,label:"Не касается"}];
@@ -46,7 +46,7 @@ async function createDeadline(){
     <div class="task-create-actions"><button type="button" class="text-button" @click="addOpen=false">Отмена</button><button type="submit" class="primary-button" :disabled="saving">{{saving?"Сохраняем…":"Сохранить задачу"}}</button></div>
   </form>
   <div class="task-filters"><button v-for="item in filterOptions" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id">{{item.label}}</button></div>
-  <p v-if="error" class="error">{{error}}</p>
+  <p v-if="error || props.error" class="error">{{error || props.error}}</p>
   <div v-if="loading" class="panel muted loading-state">Загрузка задач…</div>
   <div v-else-if="!filtered.length" class="panel task-empty"><strong>Задач пока нет</strong><p class="muted">Добавьте собственный срок или дождитесь новых сигналов мониторинга.</p></div>
   <div v-else class="task-list">
