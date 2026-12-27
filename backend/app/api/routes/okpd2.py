@@ -6,7 +6,7 @@ from app.api.deps import get_current_user, require_csrf
 from app.core.database import get_db
 from app.models.identity import User
 from app.models.okpd2 import Okpd2Code
-from app.services.okpd2_import import catalog_metadata, import_okpd2_csv, import_okpd2_xlsx_supplement
+from app.services.okpd2_import import catalog_metadata, import_okpd2_csv, import_okpd2_xlsx_supplement, sync_okpd2_tzv_supplement
 
 router = APIRouter(prefix="/okpd2", tags=["OKPD2"])
 MAX_CATALOG_BYTES = 10 * 1024 * 1024
@@ -41,6 +41,23 @@ def search_okpd2(
             or_(Okpd2Code.code.ilike(f"{term}%"), Okpd2Code.name.ilike(f"%{term}%")),
         ).order_by(Okpd2Code.code.asc()).limit(limit).all()
     ]
+
+
+@router.post("/sync-official")
+def sync_official_okpd2_supplement(
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    _require_admin(user)
+    try:
+        imported = sync_okpd2_tzv_supplement(db)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=502, detail="Не удалось получить справочник с официального сайта Росстата") from exc
+    return {"imported": imported, **catalog_metadata(db)}
 
 
 @router.post("/import")
