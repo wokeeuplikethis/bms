@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
+import BmsIcon from "./BmsIcon.vue";
 import { api, type Business, type BusinessFeedItem, type ProcurementProfile } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
@@ -8,12 +9,12 @@ const emit = defineEmits<{ edit: [] }>();
 
 type Section = "changes" | "orders" | "risks" | "search" | "digest" | "profile";
 const sections: { id: Section; title: string; icon: string }[] = [
-  { id: "changes", title: "Изменения", icon: "◷" },
-  { id: "orders", title: "Заказы", icon: "▤" },
-  { id: "risks", title: "Риски", icon: "◇" },
-  { id: "search", title: "Поиск", icon: "⌕" },
-  { id: "digest", title: "Дайджест", icon: "▦" },
-  { id: "profile", title: "Профиль", icon: "⚙" },
+  { id: "changes", title: "Изменения", icon: "activity" },
+  { id: "orders", title: "Заказы", icon: "orders" },
+  { id: "risks", title: "Риски", icon: "risks" },
+  { id: "search", title: "Поиск", icon: "search" },
+  { id: "digest", title: "Дайджест", icon: "calendar" },
+  { id: "profile", title: "Профиль", icon: "settings" },
 ];
 const activeSection = ref<Section>("changes");
 const navCollapsed = ref(false);
@@ -181,9 +182,9 @@ watch(() => props.business.id, loadWorkspace);
     </section>
 
     <nav class="owner-nav" :class="{ collapsed: navCollapsed }" aria-label="Разделы BMS">
-      <button class="owner-nav-toggle" type="button" :title="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="navCollapsed = !navCollapsed"><span aria-hidden="true">{{ navCollapsed ? "»" : "«" }}</span><span class="owner-nav-label">{{ navCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
+      <button class="owner-nav-toggle" type="button" :title="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" :aria-label="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="navCollapsed = !navCollapsed"><BmsIcon :name="navCollapsed ? 'chevron-right' : 'chevron-left'" :size="17" /><span class="owner-nav-label">{{ navCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
       <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" @click="activeSection = section.id">
-        <span class="owner-nav-icon" aria-hidden="true">{{ section.icon }}</span><span class="owner-nav-label">{{ section.title }}</span>
+        <span class="owner-nav-icon"><BmsIcon :name="section.icon" :size="19" :stroke-width="1.85" /></span><span class="owner-nav-label">{{ section.title }}</span>
       </button>
     </nav>
 
@@ -199,7 +200,7 @@ watch(() => props.business.id, loadWorkspace);
       <div v-if="feedLoading" class="panel owner-empty">Загружаем публикации…</div>
       <div v-else-if="feedError" class="panel owner-empty owner-feed-error">{{ feedError }}</div>
       <div v-else-if="!feedItems.length" class="panel owner-empty">
-        <div class="owner-empty-icon">⌕</div>
+        <div class="owner-empty-icon"><BmsIcon name="search" :size="20" /></div>
         <div><h3>Подходящих публикаций пока нет</h3><p>Когда подключённые официальные источники опубликуют материалы, соответствующие профилю бизнеса, они появятся здесь. Исторические редакции законов и юридически подтверждённые изменения пока не индексируются.</p></div>
       </div>
       <div v-else class="owner-document-list">
@@ -216,13 +217,13 @@ watch(() => props.business.id, loadWorkspace);
     <section v-else-if="activeSection === 'orders'" class="owner-section">
       <div class="owner-section-heading"><div><p class="eyebrow">ЕДИНАЯ ИНФОРМАЦИОННАЯ СИСТЕМА</p><h2>Новые заказы для вас</h2></div></div>
       <div class="panel owner-empty">
-        <div class="owner-empty-icon">↗</div><div><h3>Подключение ЕИС — следующий этап</h3><p>Поиск закупок пока не запущен. Сначала сохраните ОКПД2, регион и диапазон сумм в профиле закупок. BMS не показывает фиктивные карточки заказов и не заявляет о полноте данных ЕИС.</p><button class="secondary-button owner-inline-action" @click="activeSection = 'profile'">Настроить профиль закупок</button></div>
+        <div class="owner-empty-icon"><BmsIcon name="orders" :size="20" /></div><div><h3>Подключение ЕИС — следующий этап</h3><p>Поиск закупок пока не запущен. Сначала сохраните ОКПД2, регион и диапазон сумм в профиле закупок. BMS не показывает фиктивные карточки заказов и не заявляет о полноте данных ЕИС.</p><button class="secondary-button owner-inline-action" @click="activeSection = 'profile'">Настроить профиль закупок</button></div>
       </div>
     </section>
 
     <section v-else-if="activeSection === 'risks'" class="owner-section">
       <div class="owner-section-heading"><div><p class="eyebrow">КОНТРОЛЬ ТРЕБОВАНИЙ</p><h2>Ваши риски</h2></div></div>
-      <div class="panel owner-empty"><div class="owner-empty-icon">◇</div><div><h3>Для оценки рисков нужны данные о закупках</h3><p>Связка «изменение законодательства → конкретная закупка → действие» появится после подключения ЕИС и механизма версионирования нормативных актов. Сейчас система не может достоверно оценить влияние изменений на ваши заявки или контракты.</p></div></div>
+      <div class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="risks" :size="20" /></div><div><h3>Для оценки рисков нужны данные о закупках</h3><p>Связка «изменение законодательства → конкретная закупка → действие» появится после подключения ЕИС и механизма версионирования нормативных актов. Сейчас система не может достоверно оценить влияние изменений на ваши заявки или контракты.</p></div></div>
     </section>
 
     <section v-else-if="activeSection === 'search'" class="owner-section">
@@ -251,7 +252,7 @@ watch(() => props.business.id, loadWorkspace);
         <article class="panel owner-stat"><span>Новые закупки</span><strong>—</strong><small>ЕИС ещё не подключена</small></article>
         <article class="panel owner-stat"><span>Подтверждённые риски</span><strong>—</strong><small>Нет связки с контрактами</small></article>
       </div>
-      <div class="panel owner-empty"><div class="owner-empty-icon">◷</div><div><h3>Автоматический недельный дайджест ещё настраивается</h3><p>После подключения нормативных редакций и ЕИС здесь появится сводка новых изменений, закупок и рисков за выбранную неделю.</p></div></div>
+      <div class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="calendar" :size="20" /></div><div><h3>Автоматический недельный дайджест ещё настраивается</h3><p>После подключения нормативных редакций и ЕИС здесь появится сводка новых изменений, закупок и рисков за выбранную неделю.</p></div></div>
     </section>
 
     <section v-else class="owner-section">
@@ -358,11 +359,12 @@ watch(() => props.business.id, loadWorkspace);
   .owner-heading { align-items:flex-start; flex-direction:column; }
   .owner-heading .secondary-button { width:100%; }
   .owner-business { align-items:flex-start; flex-direction:column; padding:16px; }
-  .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:8px; top:auto; width:auto; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px; padding:7px 5px calc(7px + env(safe-area-inset-bottom)); border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow:visible; }
+  .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:max(8px,env(safe-area-inset-bottom)); top:auto; width:auto; display:flex; flex-flow:row nowrap; align-items:stretch; justify-content:flex-start; gap:3px; padding:7px 6px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .owner-nav::-webkit-scrollbar { display:none; }
   .owner-nav-toggle { display:none; }
-  .owner-nav button { min-width:0; min-height:52px; padding:5px 1px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:9px; line-height:1.1; }
-  .owner-nav-icon { width:auto; flex:0 0 auto; font-size:17px; }
-  .owner-nav-label { overflow:hidden; max-width:100%; text-overflow:ellipsis; white-space:nowrap; }
+  .owner-nav button { flex:0 0 72px; width:72px; min-width:72px; min-height:54px; padding:5px 3px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:10px; line-height:1.1; }
+  .owner-nav-icon { width:auto; flex:0 0 auto; display:grid; place-items:center; }
+  .owner-nav-label { display:block; overflow:visible; max-width:100%; text-overflow:clip; white-space:nowrap; font-size:10px; }
   .owner-section { grid-column:1; grid-row:auto; }
   .owner-heading,.owner-business,.owner-disclaimer { grid-column:1; }
   .owner-section-heading { align-items:flex-start; flex-direction:column; }
