@@ -61,11 +61,12 @@ def start_source_scheduler() -> None:
         minutes=10,
         id="legislation-source-poll",
         replace_existing=True,
-        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=1),
+        next_run_time=datetime.now(timezone.utc) + timedelta(seconds=5),
         max_instances=1,
         coalesce=True,
     )
     scheduler.start()
+    logger.info("Legislation polling scheduler started; due sources are checked every 10 minutes")
 
 
 def stop_source_scheduler() -> None:
