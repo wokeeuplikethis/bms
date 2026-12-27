@@ -18,7 +18,8 @@ watch(()=>props.businessId,()=>{filter.value="all";});
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Срок не задан";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
 function verificationLabel(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Источник данных":value==="rejected"?"Отклонено":"Требует проверки";}
-function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. `;}
+function confidenceExplanation(signal:BusinessSignal){const b=signal.confidence_breakdown;return `Профиль ${Number(b.profile_completeness??0)} × ${Number(b.profile_completeness_weight??0)} + совпадение ${Number(b.match_quality??0)} × ${Number(b.match_quality_weight??0)} + проверка ${Number(b.verification??0)} × ${Number(b.verification_weight??0)} = ${signal.confidence}.`;}
 async function updateStatus(signal:BusinessSignal,status:BusinessSignal["status"]){
   error.value="";
   if(status==="not_relevant"){if(dismissReasonId.value!==signal.id){dismissReasonId.value=signal.id;dismissReason.value="";return;}if(dismissReason.value.trim().length<5){error.value="Укажите причину (не менее пяти символов).";return;}}
@@ -57,7 +58,7 @@ async function createDeadline(){
       <div class="task-score-row"><span>Значимость {{signal.significance}}/100</span><span>{{verificationLabel(signal.verification_status)}}</span><span v-if="signal.due_at">Срок: {{formatDate(signal.due_at)}}</span></div>
       <p class="task-reason">{{signal.why_relevant}}</p>
       <p class="task-action">{{signal.recommended_action}}</p>
-      <details class="task-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p></details>
+      <details class="task-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p><p>{{confidenceExplanation(signal)}}</p></details>
       <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a>
       <div v-if="signal.status==='new'||signal.status==='in_progress'" class="task-actions">
         <button v-if="signal.status==='new'" class="secondary-button" :disabled="saving" @click="updateStatus(signal,'in_progress')">В работу</button>
