@@ -7,7 +7,7 @@ def business(**overrides):
     values = {
         "legal_form": "LEGAL_ENTITY",
         "country_code": "RU",
-        "region_code": "77",
+        "region_territory_code": "77",
         "municipality_code": "77000000",
         "tax_regime": "USN",
         "has_employees": False,
@@ -46,7 +46,7 @@ def rule(**overrides):
 
 def test_federal_document_is_not_restricted_by_business_region():
     result = evaluate_document_applicability(
-        business(region_code="01"),
+        business(region_territory_code="01"),
         document(territory_level="federal", territory_code="RU"),
         [rule()],
     )
@@ -55,7 +55,7 @@ def test_federal_document_is_not_restricted_by_business_region():
 
 def test_regional_document_matches_only_same_region_code():
     matching = evaluate_document_applicability(
-        business(region_code="77"),
+        business(region_territory_code="77"),
         document(territory_level="region", territory_code="77"),
         [rule()],
     )
