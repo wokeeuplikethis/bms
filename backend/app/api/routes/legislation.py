@@ -10,7 +10,8 @@ from app.core.database import get_db
 from app.models.identity import User
 from app.models.business import Business, BusinessOkved
 from app.models.legislation import LawSource, LegalDocument
-from app.models.legal_text import LegalChunk, LegalDocumentVersion
+from app.models.legal_text import LegalChunk, LegalDocumentVersion, LegalChange
+from app.models.procurement import ProcurementProfile
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.services.source_sync import sync_source
 from app.services.business_relevance import match_business_document
@@ -251,5 +252,79 @@ def search_business_legal_text(
             "legal_status": chunk.legal_status,
             "rank": fused_score,
             "retrieval_methods": methods,
+        })
+    return results
+
+
+@router.get("/business-changes/{business_id}")
+def list_business_legal_changes(
+    business_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return detected procurement-law text diffs with explicit verification state."""
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+
+    profile = db.query(ProcurementProfile).filter(
+        ProcurementProfile.business_id == business.id
+    ).first()
+    law = profile.procurement_law if profile else "both"
+    law_conditions = []
+    if law in {"44_fz", "both"}:
+        law_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
+    if law in {"223_fz", "both"}:
+        law_conditions.append(LegalDocument.title.ilike("%223-ФЗ%"))
+    if not law_conditions:
+        return []
+
+    rows = db.query(
+        LegalChange,
+        LegalDocument,
+        LawSource.name.label("source_name"),
+        LegalDocumentVersion.version_label,
+    ).join(
+        LegalDocument, LegalDocument.id == LegalChange.document_id
+    ).join(
+        LawSource, LawSource.id == LegalDocument.source_id
+    ).outerjoin(
+        LegalDocumentVersion,
+        LegalDocumentVersion.id == LegalChange.current_version_id,
+    ).filter(
+        LegalDocument.document_type == "normative_base_text",
+        or_(*law_conditions),
+    ).order_by(
+        LegalChange.effective_from.desc().nullslast(),
+        LegalChange.detected_at.desc(),
+    ).limit(limit).all()
+
+    today = datetime.now(ZoneInfo("Europe/Moscow")).date()
+    results = []
+    for change, document, source_name, version_label in rows:
+        effective_state = (
+            "in_force" if change.effective_from and change.effective_from <= today
+            else "future" if change.effective_from
+            else "date_unverified"
+        )
+        results.append({
+            "id": str(change.id),
+            "document_title": document.title,
+            "source_name": source_name,
+            "document_url": document.document_url,
+            "version_label": version_label,
+            "section_path": change.section_path,
+            "change_type": change.change_type,
+            "summary": change.summary,
+            "before_text": change.before_text,
+            "after_text": change.after_text,
+            "effective_from": change.effective_from,
+            "effective_state": effective_state,
+            "is_verified": change.is_verified,
+            "detected_at": change.detected_at,
         })
     return results
