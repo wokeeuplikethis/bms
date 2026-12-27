@@ -6,11 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import auth, businesses, okved
+from app.api.routes import auth, businesses, legislation, okved
 from app.services.okved_import import import_bundled_catalog
 from app.core.config import settings
 
-app = FastAPI(title="BMS API", version="0.1.0", description="Business Monitoring System API")
+app = FastAPI(title="BMS API", version="0.2.0", description="Business Monitoring System API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
@@ -21,6 +21,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(okved.router, prefix="/api/v1")
+app.include_router(legislation.router, prefix="/api/v1")
 
 
 @app.on_event("startup")
@@ -28,7 +29,6 @@ def apply_bundled_okved_catalog():
     try:
         import_bundled_catalog()
     except Exception:
-        # Keep the application available; the previous database catalog remains intact.
         logging.getLogger(__name__).exception("ОКВЭД catalog update failed; existing catalog is preserved")
 
 
@@ -47,7 +47,6 @@ if frontend_dist.is_dir():
     def serve_frontend(full_path: str):
         if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
-
         root = frontend_dist.resolve()
         requested = (root / full_path).resolve()
         if root not in requested.parents and requested != root:
