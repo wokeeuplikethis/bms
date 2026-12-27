@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 from typing import Literal
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
@@ -330,7 +330,7 @@ def search_business_legal_text(
     vector = func.to_tsvector("russian", LegalChunk.content)
     text_query = func.plainto_tsquery("russian", q)
     lexical_rank = func.ts_rank_cd(vector, text_query).label("lexical_rank")
-    trigram_rank = func.similarity(LegalChunk.content, q).label("trigram_rank")
+    word_rank = func.word_similarity(q.strip(), LegalChunk.content).label("word_similarity_rank")
 
     base = db.query(
         LegalChunk,
@@ -373,23 +373,28 @@ def search_business_legal_text(
         LegalChunk.ordinal.asc(),
     ).limit(limit * 3).all()
 
-    trigram_rows = base.add_columns(trigram_rank).filter(
-        trigram_rank >= 0.05
-    ).order_by(
-        trigram_rank.desc(),
-        LegalChunk.document_id.asc(),
-        LegalChunk.ordinal.asc(),
-    ).limit(limit * 3).all()
+    word_rows = []
+    if len(q.strip()) >= 3:
+        # The %> operator is the commutator of <% and can use the GIN
+        # gin_trgm_ops index on legal_chunks.content.
+        db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.25"))
+        word_rows = base.add_columns(word_rank).filter(
+            LegalChunk.content.op("%>")(q.strip())
+        ).order_by(
+            word_rank.desc(),
+            LegalChunk.document_id.asc(),
+            LegalChunk.ordinal.asc(),
+        ).limit(limit * 3).all()
 
     lexical_ids = [str(row[0].id) for row in lexical_rows]
-    trigram_ids = [str(row[0].id) for row in trigram_rows]
+    word_ids = [str(row[0].id) for row in word_rows]
     fused = reciprocal_rank_fusion({
         "full_text": lexical_ids,
-        "trigram_similarity": trigram_ids,
+        "word_similarity": word_ids,
     })
     rows_by_id = {
         str(row[0].id): row
-        for row in [*lexical_rows, *trigram_rows]
+        for row in [*lexical_rows, *word_rows]
     }
 
     results = []
