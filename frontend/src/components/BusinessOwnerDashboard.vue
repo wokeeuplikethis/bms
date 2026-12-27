@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type ProcurementProfile, type ProcurementFeed } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
 const emit = defineEmits<{ edit: [] }>();
@@ -22,6 +22,9 @@ const navCollapsed = ref(false);
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
 const feedError = ref("");
+const legalChanges = ref<LegalChangeItem[]>([]);
+const changesLoading = ref(true);
+const changesError = ref("");
 
 const emptyProfile = (): ProcurementProfile => ({
   business_id: props.business.id,
@@ -57,6 +60,18 @@ const weeklyProcurementItems = computed(() => {
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   return (procurementFeed.value?.items || []).filter((item) => item.published_at && new Date(item.published_at).getTime() >= cutoff);
 });
+
+async function loadLegalChanges() {
+  changesLoading.value = true;
+  changesError.value = "";
+  try {
+    legalChanges.value = await api.businessLegalChanges(props.business.id);
+  } catch (error) {
+    changesError.value = error instanceof Error ? error.message : "Не удалось загрузить изменения законодательства";
+  } finally {
+    changesLoading.value = false;
+  }
+}
 
 async function loadFeed() {
   feedLoading.value = true;
@@ -171,7 +186,7 @@ function formatMoney(value: number | null) {
 }
 
 async function loadWorkspace() {
-  await Promise.all([loadFeed(), loadProcurementProfile()]);
+  await Promise.all([loadFeed(), loadLegalChanges(), loadProcurementProfile()]);
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
@@ -215,18 +230,45 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     <section v-if="activeSection === 'changes'" class="owner-section">
       <div class="owner-section-heading">
         <div>
-          <p class="eyebrow">ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
+          <p class="eyebrow">ПРАВОВОЙ МОНИТОРИНГ</p>
           <h2>Что изменилось для вашего бизнеса</h2>
-          <p class="owner-coverage-note">Сейчас доступны отдельные отраслевые публикации. Полнотекстовый мониторинг редакций 44-ФЗ, 223-ФЗ и подзаконных актов ещё не подключён. Новости ведомств не выдаются за вступившие в силу нормы.</p>
+          <p class="owner-coverage-note">Обнаруженные различия редакций 44-ФЗ/223-ФЗ показываются отдельно от новостей. Автоматический diff не считается юридическим заключением, пока не проверен.</p>
         </div>
-        <span class="owner-count">{{ feedItems.length }} публикаций</span>
+        <span class="owner-count">{{ legalChanges.length }} обнаруженных изменений</span>
       </div>
+      <div v-if="changesLoading" class="panel owner-empty">Проверяем сохранённые редакции законодательства…</div>
+      <p v-else-if="changesError" class="error">{{ changesError }}</p>
+      <div v-else-if="legalChanges.length" class="owner-document-list">
+        <article v-for="item in legalChanges" :key="item.id" class="panel owner-document owner-change-card">
+          <div class="owner-document-meta">
+            <span class="owner-document-category">{{ item.document_title }}</span>
+            <span>{{ item.change_type === "added" ? "Добавлено" : item.change_type === "repealed" ? "Удалено" : "Изменено" }}</span>
+          </div>
+          <h3>{{ item.section_path.replaceAll(":", " · ") }}</h3>
+          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
+          <div class="owner-change-verification" :class="{ verified:item.is_verified }">
+            <BmsIcon :name="item.is_verified ? 'shield-check' : 'alert-circle'" :size="14" />
+            {{ item.is_verified ? "Юридическая проверка отмечена" : "Автоматически обнаружено · требуется юридическая проверка" }}
+          </div>
+          <details v-if="item.before_text || item.after_text" class="owner-change-details">
+            <summary>Сравнить текст редакций</summary>
+            <div v-if="item.before_text"><strong>Предыдущая редакция</strong><p>{{ item.before_text }}</p></div>
+            <div v-if="item.after_text"><strong>Новая редакция</strong><p>{{ item.after_text }}</p></div>
+          </details>
+          <div class="owner-document-footer">
+            <span>{{ item.effective_state === "in_force" ? "Действует с" : item.effective_state === "future" ? "Вступает в силу" : "Дата действия не подтверждена" }}<template v-if="item.effective_from"> {{ formatDate(item.effective_from) }}</template> · {{ item.version_label || "редакция не указана" }}</span>
+            <a :href="item.document_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
+          </div>
+        </article>
+      </div>
+      <div v-else class="panel owner-empty">
+        <div class="owner-empty-icon"><BmsIcon name="file" :size="20" /></div>
+        <div><h3>Сопоставленных редакций пока нет</h3><p>Сначала BMS должна получить несколько официальных редакций нормативных актов. После сравнения появятся реальные изменения с датами действия. Новости ведомств не подменяют нормативные изменения.</p></div>
+      </div>
+      <div class="owner-subsection-heading"><h3>Профильные публикации ведомств</h3><span>{{ feedItems.length }} материалов</span></div>
       <div v-if="feedLoading" class="panel owner-empty">Загружаем публикации…</div>
       <div v-else-if="feedError" class="panel owner-empty owner-feed-error">{{ feedError }}</div>
-      <div v-else-if="!feedItems.length" class="panel owner-empty">
-        <div class="owner-empty-icon"><BmsIcon name="search" :size="20" /></div>
-        <div><h3>Подходящих публикаций пока нет</h3><p>Когда подключённые официальные источники опубликуют материалы, соответствующие профилю бизнеса, они появятся здесь. Исторические редакции законов и юридически подтверждённые изменения пока не индексируются.</p></div>
-      </div>
+      <div v-else-if="!feedItems.length" class="panel owner-empty"><p>Подходящих публикаций пока нет. Они появятся после получения материалов из подключённых источников.</p></div>
       <div v-else class="owner-document-list">
         <article v-for="item in feedItems" :key="item.id" class="panel owner-document">
           <div class="owner-document-meta"><span class="owner-document-category">{{ item.category }}</span><span>{{ item.source_name }} · {{ formatDate(item.published_at || item.first_seen_at) }}</span></div>
@@ -456,4 +498,15 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-procurement-customer{margin:0 0 8px;color:var(--muted);font-size:11px}
 .owner-procurement-facts{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:11px}
 .owner-procurement-facts strong{font-size:15px;letter-spacing:-.02em}
+
+.owner-subsection-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.owner-subsection-heading h3{margin:0;font-size:14px}
+.owner-subsection-heading span{color:var(--muted);font-size:10px}
+.owner-change-verification{display:flex;align-items:center;gap:6px;margin-top:12px;color:#d39b55;font-size:10px}
+.owner-change-verification.verified{color:#35b779}
+.owner-change-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:11px}
+.owner-change-details summary{cursor:pointer;color:var(--muted)}
+.owner-change-details>div{margin-top:12px}
+.owner-change-details strong{font-size:10px;color:var(--muted)}
+.owner-change-details p{margin:5px 0 0;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
