@@ -396,3 +396,72 @@ def test_positive_match_carries_rule_version_explanation_and_profile_evidence():
     assert result["matched_rules"][0]["explanation"]
     assert result["matched_rules"][0]["matched_terms"]
     assert result["matched_rules"][0]["matched_conditions"]
+
+
+def test_extractive_industry_is_not_misclassified_as_manufacturing():
+    manufacturing_rule = rule(
+        slug="sector-manufacturing",
+        topic="производство и промышленная безопасность",
+        conditions={"okved_prefixes": ["10", "11", "12"]},
+        include_terms=["производител"],
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Новые требования к производителям продукции"),
+        [manufacturing_rule],
+        okved_codes=["06.10"],
+    )
+    assert result["status"] == "not_relevant"
+    assert result["matched_rules"] == []
+
+
+def test_extractive_activity_matches_its_own_rule():
+    extractive_rule = rule(
+        slug="sector-extractive",
+        topic="добыча полезных ископаемых и недропользование",
+        conditions={"okved_prefixes": ["05", "06", "07", "08", "09"]},
+        include_terms=["добыч", "нефтегаз", "месторожд"],
+        weight=75,
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения требований к добыче нефти и газа"),
+        [extractive_rule],
+        okved_codes=["06.10"],
+    )
+    assert result["status"] == "relevant"
+    assert result["matched_rules"][0]["slug"] == "sector-extractive"
+
+
+def test_financial_market_licensing_registry_is_not_a_generic_business_signal():
+    generic_licensing = rule(
+        slug="business-licensing",
+        topic="лицензирование и разрешительная деятельность",
+        conditions={},
+        include_terms=["лицензий"],
+        exclude_terms=["лицензий бирж", "клиринговой деятельности", "торговых систем"],
+    )
+    financial_rule = rule(
+        slug="sector-financial-market",
+        topic="финансовый рынок и лицензии финансовых организаций",
+        conditions={"okved_prefixes": ["64", "65", "66"]},
+        include_terms=["клиринговой деятельности"],
+        weight=75,
+    )
+    document_item = document(title="Реестр лицензий на осуществление клиринговой деятельности")
+    unrelated = evaluate_document_applicability(
+        business(),
+        document_item,
+        [generic_licensing, financial_rule],
+        okved_codes=["47.11"],
+    )
+    relevant = evaluate_document_applicability(
+        business(),
+        document_item,
+        [generic_licensing, financial_rule],
+        okved_codes=["66.19"],
+    )
+    assert unrelated["status"] == "not_relevant"
+    assert unrelated["matched_rules"] == []
+    assert relevant["status"] == "relevant"
+    assert [item["slug"] for item in relevant["matched_rules"]] == ["sector-financial-market"]
