@@ -242,6 +242,12 @@ function effectiveLabel(item: LegalChangeItem) {
     : "Действует";
   return "Дата вступления в силу не подтверждена";
 }
+function formatVersionLabel(value: string | null) {
+  if (!value) return "Редакция не указана";
+  const match = value.match(/^\\s*(\\d+)\\.\\s*на\\s*\\d{2}\\.\\d{2}\\.\\d{4}\\s*\\((№\\s*\\d+-ФЗ\\s*от\\s*\\d{2}\\.\\d{2}\\.\\d{4})\\),?\\s*(?:не вступившая в силу редакция)?\\s*$/i);
+  if (match) return "Редакция № " + match[1] + " · основание: Федеральный закон " + match[2];
+  return value.replace(/,?\\s*не вступившая в силу редакция\\s*$/i, "");
+}
 function documentStatus(item: BusinessFeedItem) {
   if (item.legal_status === "informational") return "Информационная публикация";
   if (item.legal_status === "unverified") return "Юридический статус не проверен";
@@ -334,7 +340,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
             <p v-if="item.change_type === 'added' || item.change_type === 'repealed'" class="owner-change-caveat">Важно: автоматическое сопоставление структурных частей может принять перенесённый или перенумерованный текст за добавление либо удаление. До проверки это не следует считать подтверждённым изменением нормы.</p>
           </details>
           <div class="owner-document-footer">
-            <span>{{ item.version_label ? "Редакция: " + item.version_label : "Номер редакции не указан" }} · обнаружено {{ formatDate(item.detected_at) }}</span>
+            <span>{{ formatVersionLabel(item.version_label) }} · обнаружено {{ formatDate(item.detected_at) }}</span>
             <a :href="item.document_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
           </div>
         </article>
