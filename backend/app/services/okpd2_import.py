@@ -2,6 +2,9 @@ import csv
 import hashlib
 import io
 import re
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse
+import httpx
 from openpyxl import load_workbook
 from datetime import date
 
@@ -160,7 +163,7 @@ def parse_okpd2_xlsx(raw: bytes) -> list[tuple[str, str]]:
     return sorted(parsed.items())
 
 
-def import_okpd2_xlsx_supplement(db: Session, raw: bytes) -> int:
+def import_okpd2_xlsx_supplement(db: Session, raw: bytes, *, source_url: str = "https://business.rosstat.gov.ru/tzv/tools/", source_version: str = "ТЗВ-2026 · дополнительный справочник") -> int:
     rows = parse_okpd2_xlsx(raw)
     if len(rows) < 100:
         raise ValueError(f"В XLSX найдено слишком мало позиций для справочника: {len(rows)}")
@@ -169,9 +172,9 @@ def import_okpd2_xlsx_supplement(db: Session, raw: bytes) -> int:
         db,
         rows,
         content_sha256=digest,
-        source_version="ТЗВ-2026 · дополнительный справочник",
+        source_version=source_version,
         source_updated=None,
-        source_url="https://business.rosstat.gov.ru/tzv/tools/",
+        source_url=source_url,
         full_snapshot=False,
     )
 
@@ -196,3 +199,59 @@ def catalog_metadata(db: Session) -> dict:
         "records": db.query(func.count(Okpd2Code.code)).filter(Okpd2Code.is_active.is_(True)).scalar() or 0,
         "content_sha256": meta.content_sha256 if meta else None,
     }
+
+
+class _RosstatDownloadLinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links: list[tuple[str, str]] = []
+        self._href: str | None = None
+        self._text: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            self._href = dict(attrs).get("href")
+            self._text = []
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self._href is not None:
+            self.links.append((self._href, " ".join(self._text).strip()))
+            self._href = None
+            self._text = []
+
+
+def sync_okpd2_tzv_supplement(db: Session) -> int:
+    page_url = "https://business.rosstat.gov.ru/tzv/tools/"
+    with httpx.Client(timeout=25.0, follow_redirects=True, headers={"User-Agent": "BMS official catalog sync/1.0"}) as client:
+        page = client.get(page_url)
+        page.raise_for_status()
+        parser = _RosstatDownloadLinkParser()
+        parser.feed(page.text)
+        candidates = [
+            (urljoin(page_url, href), label)
+            for href, label in parser.links
+            if href and "справочник" in label.casefold() and "скачать" in label.casefold()
+        ]
+        if not candidates:
+            raise ValueError("На официальной странице Росстата не найдена ссылка «Скачать справочник»")
+        file_url, _ = candidates[0]
+        parsed = urlparse(file_url)
+        if parsed.scheme != "https" or parsed.hostname != "business.rosstat.gov.ru":
+            raise ValueError("Ссылка на справочник ведёт за пределы официального домена Росстата")
+        response = client.get(file_url)
+        response.raise_for_status()
+        raw = response.content
+        if len(raw) > 10 * 1024 * 1024:
+            raise ValueError("Официальный XLSX-справочник превышает 10 МБ")
+        year_match = re.search(r"ТЗВ[- ]?(20\d{2})", page.text, re.IGNORECASE)
+        year = year_match.group(1) if year_match else "актуальная версия"
+        return import_okpd2_xlsx_supplement(
+            db,
+            raw,
+            source_url=file_url,
+            source_version="ТЗВ-" + year + " · дополнительный справочник",
+        )
