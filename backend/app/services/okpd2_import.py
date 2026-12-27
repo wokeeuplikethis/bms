@@ -3,13 +3,14 @@ import hashlib
 import io
 import re
 from datetime import date
+
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.okpd2 import Okpd2CatalogMeta, Okpd2Code
 
-CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,4}$")
+CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,4}$")
 SOURCE_URL = "https://rosstat.gov.ru/classification"
 
 
@@ -27,7 +28,7 @@ def parse_okpd2_csv(raw: bytes) -> list[tuple[str, str]]:
         raise ValueError("Файл пуст или превышает 5 МБ")
     content = _decode(raw)
     try:
-        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\\t")
+        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\t")
     except csv.Error:
         dialect = csv.excel
     parsed: dict[str, str] = {}
@@ -76,12 +77,11 @@ def import_okpd2_rows(
             raise ValueError("Каталог содержит некорректный код или пустое наименование")
 
     try:
-        # Parent rows are inserted before children so the self-reference is valid.
         ordered = sorted(rows, key=lambda item: (item[0].count("."), item[0]))
+        code_set = set(codes)
         for code, name in ordered:
             parent = _parent(code)
-            if parent and parent not in set(codes):
-                # Some official snapshots omit intermediate grouping rows.
+            if parent and parent not in code_set:
                 parent = None
             statement = insert(Okpd2Code).values({
                 "code": code,
@@ -132,9 +132,7 @@ def import_okpd2_csv(db: Session, raw: bytes, *, source_version: str | None = No
     if len(rows) < 1000:
         raise ValueError(f"Каталог ОКПД2 выглядит неполным: найдено только {len(rows)} позиций")
     digest = hashlib.sha256(raw).hexdigest()
-    return import_okpd2_rows(
-        db, rows, content_sha256=digest, source_version=source_version
-    )
+    return import_okpd2_rows(db, rows, content_sha256=digest, source_version=source_version)
 
 
 def catalog_metadata(db: Session) -> dict:
