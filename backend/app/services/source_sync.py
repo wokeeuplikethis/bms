@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 import re
 import socket
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlparse
 from uuid import UUID
@@ -116,7 +116,7 @@ def parse_vetis_article(payload: str) -> dict:
     match = re.search(r"(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+(\d{4})", payload, re.IGNORECASE)
     if match:
         try:
-            published_at = datetime(int(match.group(3)), month_names[match.group(2).lower()], int(match.group(1)), tzinfo=timezone.utc)
+            published_at = datetime(int(match.group(3)), month_names[match.group(2).lower()], int(match.group(1)), tzinfo=timezone(timedelta(hours=3)))
         except ValueError:
             published_at = None
     return {"title": title[:1000] or None, "summary": text[:5000] or None, "published_at": published_at}
