@@ -3,7 +3,7 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
@@ -63,22 +63,28 @@ async def upload_okved_catalog(
 
 @router.get("/okved/search", response_model=list[OkvedSearchResult])
 def search_okved(
-    q: str = Query(min_length=2, max_length=120),
+    q: str = Query(min_length=1, max_length=120),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     del user
     term = q.strip()
-    if len(term) < 2:
+    if not term:
         return []
+
+    # A one-character query is useful for browsing the classifier hierarchy:
+    # "1" should return every code beginning with 1 (10, 10.1, 11, ...).
+    # Rank code-prefix matches ahead of name matches so broad queries stay useful.
+    code_prefix = OkvedCode.code.ilike(f"{term}%")
+    name_match = OkvedCode.name.ilike(f"%{term}%")
     return (
         db.query(OkvedCode)
-        .filter(
-            OkvedCode.is_active.is_(True),
-            or_(OkvedCode.code.ilike(f"{term}%"), OkvedCode.name.ilike(f"%{term}%")),
+        .filter(OkvedCode.is_active.is_(True), or_(code_prefix, name_match))
+        .order_by(
+            case((OkvedCode.code.ilike(term), 0), (code_prefix, 1), else_=2),
+            OkvedCode.code.asc(),
         )
-        .order_by(OkvedCode.code.asc())
-        .limit(30)
+        .limit(100)
         .all()
     )
 
