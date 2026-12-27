@@ -75,7 +75,7 @@ async def upload_okpd2_catalog(
         raise HTTPException(status_code=413, detail="Файл пуст или превышает 5 МБ")
     try:
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-        if content_type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        if content_type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or raw.startswith(b"PK\\x03\\x04"):
             imported = import_okpd2_xlsx_supplement(db, raw)
         else:
             imported = import_okpd2_csv(db, raw)
