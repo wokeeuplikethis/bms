@@ -63,6 +63,7 @@ class LegalChange(Base):
     previous_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("legal_document_versions.id", ondelete="SET NULL"), nullable=True)
     current_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("legal_document_versions.id", ondelete="CASCADE"))
     section_path: Mapped[str] = mapped_column(String(250))
+    previous_section_path: Mapped[str | None] = mapped_column(String(300), nullable=True)
     change_type: Mapped[str] = mapped_column(String(32))
     before_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     after_text: Mapped[str | None] = mapped_column(Text, nullable=True)
