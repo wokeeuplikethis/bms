@@ -14,6 +14,7 @@ import NotificationCenter from "../components/NotificationCenter.vue";
 import AdminAuditPanel from "../components/AdminAuditPanel.vue";
 import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
 import ApplicabilityRulesPanel from "../components/ApplicabilityRulesPanel.vue";
+import BusinessSetupWizard from "../components/BusinessSetupWizard.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -22,6 +23,8 @@ const user = ref<User | null>(null);
 const businesses = ref<Business[]>([]);
 const activeBusinessId = ref<string | null>(localStorage.getItem("bms-active-business-id"));
 const activeBusiness = computed(() => businesses.value.find(item => item.id === activeBusinessId.value) || businesses.value[0] || null);
+const setupBusinessId = ref<string | null>(null);
+const setupBusinessName = ref("");
 watch(activeBusinessId, value => { if (value) localStorage.setItem("bms-active-business-id", value); else localStorage.removeItem("bms-active-business-id"); });
 const loading = ref(true);
 const saving = ref(false);
@@ -133,6 +136,10 @@ async function load() {
     user.value = await api.restore();
     businesses.value = await api.businesses();
     if (!businesses.value.some(item => item.id === activeBusinessId.value)) activeBusinessId.value = businesses.value[0]?.id ?? null;
+    const pendingSetup = localStorage.getItem("bms-setup-business-id");
+    const pendingBusiness = businesses.value.find(item => item.id === pendingSetup);
+    if (pendingBusiness) { setupBusinessId.value = pendingBusiness.id; setupBusinessName.value = pendingBusiness.display_name; }
+    else if (pendingSetup) localStorage.removeItem("bms-setup-business-id");
   } catch {
     await router.replace("/login");
   } finally {
@@ -188,8 +195,15 @@ async function saveBusiness() {
       const updated = await api.updateBusiness(editingId.value, payload);
       businesses.value = businesses.value.map((item) => item.id === updated.id ? updated : item);
     } else {
+      const firstBusiness = businesses.value.length === 0;
       const created = await api.createBusiness(payload);
       businesses.value.unshift(created);
+      activeBusinessId.value = created.id;
+      if (firstBusiness && (user.value?.role === "user" || user.value?.is_impersonating)) {
+        setupBusinessId.value = created.id;
+        setupBusinessName.value = created.display_name;
+        localStorage.setItem("bms-setup-business-id", created.id);
+      }
     }
     showForm.value = false;
     resetForm();
@@ -198,6 +212,13 @@ async function saveBusiness() {
   } finally {
     saving.value = false;
   }
+}
+
+function finishBusinessSetup() {
+  if (setupBusinessId.value) localStorage.removeItem("bms-setup-business-id");
+  setupBusinessId.value = null;
+  setupBusinessName.value = "";
+  void router.push("/today");
 }
 
 async function logout() {
@@ -238,7 +259,8 @@ onMounted(() => {
         <div class="panel muted loading-state">Загрузка рабочего пространства…</div>
       </template>
       <template v-else-if="user && (user.role === 'user' || user.is_impersonating)">
-        <BusinessOwnerDashboard v-if="activeBusiness" :business="activeBusiness" :initial-section="initialOwnerSection" @edit="openEditForm(activeBusiness)" />
+        <BusinessSetupWizard v-if="setupBusinessId" :business-id="setupBusinessId" :business-name="setupBusinessName || activeBusiness?.display_name || 'ваш бизнес'" @complete="finishBusinessSetup" />
+        <BusinessOwnerDashboard v-else-if="activeBusiness" :business="activeBusiness" :initial-section="initialOwnerSection" @edit="openEditForm(activeBusiness)" />
         <div v-else class="panel empty-state owner-no-business">
           <h2>Настройте профиль бизнеса</h2>
           <p class="muted">Укажите сферу деятельности, регион и налоговый режим — это нужно для персонального мониторинга.</p>
