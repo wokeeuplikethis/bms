@@ -392,7 +392,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
         <div>
           <p class="eyebrow">ПОИСК ПО ТЕКСТАМ НОРМАТИВНЫХ АКТОВ</p>
           <h2>Найти ответ в законе</h2>
-          <p class="owner-coverage-note">Поиск выполняется по структурированным фрагментам действующих редакций. Ранжирование сочетает полнотекстовый поиск и сходство формулировок. В результатах показываются статья, часть, редакция, период действия и официальный первоисточник. Будущие и утратившие силу редакции исключены.</p>
+          <p class="owner-coverage-note">Поиск выполняется по структурированным фрагментам действующих редакций. Ранжирование сочетает полнотекстовый поиск и сходство формулировок. В результатах показываются статья, часть, редакция, период действия и официальный первоисточник. По умолчанию отображаются действующие редакции; статус, закон и период можно изменить фильтрами.</p>
         </div>
       </div>
       <form class="panel owner-search" @submit.prevent="runSearch">
@@ -422,7 +422,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
           <h3>{{ item.article_number ? `Статья ${item.article_number}` : "Фрагмент нормативного акта" }}<template v-if="item.part_number"> · часть {{ item.part_number }}</template><template v-if="item.heading"> — {{ item.heading }}</template></h3>
           <p class="owner-document-summary">{{ item.content }}</p>
           <div class="owner-document-footer">
-            <span>Редакция: {{ item.version_label || "официальная" }}<template v-if="item.effective_from"> · действует с {{ formatDate(item.effective_from) }}</template><template v-if="item.effective_to"> по {{ formatDate(item.effective_to) }}</template></span>
+            <span>Статус: {{ item.legal_status }} · редакция: {{ item.version_label || "официальная" }}<template v-if="item.effective_from"> · действует с {{ formatDate(item.effective_from) }}</template><template v-if="item.effective_to"> по {{ formatDate(item.effective_to) }}</template></span>
             <a :href="item.source_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
           </div>
         </article>
