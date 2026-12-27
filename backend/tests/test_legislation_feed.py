@@ -78,58 +78,71 @@ def test_parse_vetis_article_extracts_date_and_text():
     assert "запретительный режим" in result["summary"]
 
 
-def test_dairy_business_receives_vetis_merc_summary():
-    from app.services.business_relevance import match_business_document
+def _dairy_applicability(title, summary):
+    from types import SimpleNamespace
+    from app.services.applicability import evaluate_document_applicability
 
-    result = match_business_document(
+    business = SimpleNamespace(
+        legal_form="LEGAL_ENTITY",
+        country_code="RU",
+        region_territory_code="77",
+        municipality_code=None,
+        tax_regime="USN",
+        has_employees=False,
+    )
+    document = SimpleNamespace(
+        title=title,
+        summary=summary,
+        territory_level="federal",
+        territory_code="RU",
+        legal_forms=[],
+        topics=[],
+        procurement_law=None,
+    )
+    rule = SimpleNamespace(
+        slug="dairy-veterinary",
+        topic="ветеринарный контроль",
+        conditions={"okved_prefixes": ["10.51", "10.52"]},
+        include_terms=["меркур", "ветеринар", "описи животных", "дойных животных"],
+        exclude_terms=["веста"],
+        weight=80,
+        explanation="Правило перенесено в справочник применимости.",
+        is_active=True,
+    )
+    return evaluate_document_applicability(business, document, [rule], okved_codes=["10.51.3"])
+
+
+def test_dairy_business_receives_vetis_merc_summary():
+    result = _dairy_applicability(
         "Новый порядок контроля жирового баланса в компоненте Меркурий",
         "С 1 марта 2027 года вводится запретительный режим для производственных транзакций.",
-        ["10.51.3"],
-        "USN",
-        "Санкт-Петербург",
     )
-    assert result is not None
-    assert result["category"] == "Ветеринарный контроль и «Меркурий»"
+    assert result["status"] == "relevant"
+    assert result["matched_rules"][0]["topic"] == "ветеринарный контроль"
     assert result["relevance_level"] == "high"
 
 
 def test_unrelated_central_bank_news_is_not_shown_to_dairy_business():
-    from app.services.business_relevance import match_business_document
-
-    result = match_business_document(
+    result = _dairy_applicability(
         "Информация о ценных бумагах, принимаемых в обеспечение по кредитам Банка России",
         "Официальное сообщение регулятора.",
-        ["10.51.3"],
-        "USN",
-        "Санкт-Петербург",
     )
-    assert result is None
-
+    assert result["status"] == "not_relevant"
+    assert result["matched_rules"] == []
 
 
 def test_dairy_feed_excludes_unrelated_vesta_laboratory_report():
-    from app.services.business_relevance import match_business_document
-
-    result = match_business_document(
+    result = _dairy_applicability(
         "О ситуации с использованием компонента ВетИС «Веста» на конец ноября 2026 года",
         "Общая динамика внесения результатов лабораторных исследований.",
-        ["10.51.3"],
-        "USN",
-        "Санкт-Петербург",
     )
-    assert result is None
+    assert result["status"] == "not_relevant"
 
 
-def test_dairy_feed_marks_dairy_animal_documents_as_indirect():
-    from app.services.business_relevance import match_business_document
-
-    result = match_business_document(
+def test_dairy_feed_matches_documents_about_dairy_animal_records():
+    result = _dairy_applicability(
         "О переходе на обязательное внесение описи животных в справку о здоровье дойных животных",
         "С 15 декабря 2026 года опись животных обязательна в компоненте Меркурий.",
-        ["10.51.3"],
-        "USN",
-        "Санкт-Петербург",
     )
-    assert result is not None
-    assert result["relevance_level"] == "medium"
-    assert result["category"] == "Ветеринарные документы поставщиков"
+    assert result["status"] == "relevant"
+    assert result["relevance_level"] == "high"
