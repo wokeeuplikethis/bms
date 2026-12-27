@@ -136,8 +136,20 @@ def search_territories(
 @router.get("/territories/status")
 def territory_catalog_status(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     del user
-    rows = db.query(Territory.level, func.count(Territory.code)).filter(Territory.is_active.is_(True)).group_by(Territory.level).all()
-    return {"source": "Росстат · ОКТМО", "source_url": "https://rosstat.gov.ru/opendata/7708234640-oktmo", "counts": {level: count for level, count in rows}}
+    rows = db.query(Territory.level, func.count(Territory.code)).filter(
+        Territory.is_active.is_(True)
+    ).group_by(Territory.level).all()
+    last_updated = db.query(func.max(Territory.updated_at)).filter(
+        Territory.level.in_(["region", "municipality"])
+    ).scalar()
+    return {
+        "source": "Росстат · ОКТМО",
+        "source_url": "https://rosstat.gov.ru/opendata/7708234640-oktmo",
+        "counts": {level: count for level, count in rows},
+        "last_updated_at": last_updated,
+        "automatic_updates": True,
+        "update_schedule": "Ежедневно в 03:20 UTC",
+    }
 
 
 
