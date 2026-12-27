@@ -20,6 +20,11 @@ export interface Business {
   country_code: string; region_code: string | null; region_territory_code: string | null; municipality_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
 export interface Territory { code:string; name:string; level:"country"|"region"|"municipality"; parent_code:string|null; }
+export interface ApplicabilityRule {
+  id:string; slug:string; topic:string; conditions:Record<string,unknown>;
+  include_terms:string[]; exclude_terms:string[]; weight:number; explanation:string;
+  version:number; is_active:boolean; affected_businesses:number; updated_at:string;
+}
 export interface OkvedItem { code: string; name: string; is_primary: boolean; }
 export interface Okpd2SearchItem { code:string; name:string; parent_code:string|null; level:number; }
 export interface Okpd2CatalogStatus { source:string; source_url:string; automatic_updates:boolean; version:string|null; source_updated:string|null; synced_at:string|null; records:number; content_sha256:string|null; }
@@ -91,6 +96,9 @@ export const api = {
     return request<Territory[]>("/applicability/territories?"+params.toString());
   },
   territoryCatalogStatus: () => request<{source:string;source_url:string;counts:Record<string,number>}>("/applicability/territories/status"),
+  applicabilityRules: () => request<ApplicabilityRule[]>("/applicability/rules"),
+  createApplicabilityRule: (payload:Omit<ApplicabilityRule,"id"|"version"|"affected_businesses"|"updated_at">) => request<ApplicabilityRule>("/applicability/rules",{method:"POST",body:JSON.stringify(payload)}),
+  updateApplicabilityRule: (id:string,payload:Omit<ApplicabilityRule,"id"|"version"|"affected_businesses"|"updated_at">) => request<ApplicabilityRule>("/applicability/rules/"+id,{method:"PATCH",body:JSON.stringify(payload)}),
   syncTerritories: () => request<{regions_created:number;municipalities_created:number;updated:number;total_municipalities:number}>("/applicability/territories/sync",{method:"POST"}),
   syncOfficialOkpd2: () => request<Okpd2CatalogStatus & {imported:number}>("/okpd2/sync-official",{method:"POST"}),
   uploadOkpd2Catalog: async (file: File) => {
