@@ -31,3 +31,26 @@ def test_significance_and_confidence_use_visible_configurable_coefficients():
     assert confidence == 78
     assert scoring["config_version"] == 3
     assert confidence_details["match_quality_weight"] == 0.3
+
+
+
+def test_signal_business_lookup_does_not_expose_another_users_business():
+    from uuid import uuid4
+    import pytest
+    from fastapi import HTTPException
+    from types import SimpleNamespace
+    from app.api.routes.signals import _owned_business
+
+    class EmptyQuery:
+        def filter(self, *args, **kwargs):
+            return self
+        def first(self):
+            return None
+
+    class EmptyDB:
+        def query(self, model):
+            return EmptyQuery()
+
+    with pytest.raises(HTTPException) as error:
+        _owned_business(EmptyDB(), uuid4(), SimpleNamespace(id=uuid4()))
+    assert error.value.status_code == 404
