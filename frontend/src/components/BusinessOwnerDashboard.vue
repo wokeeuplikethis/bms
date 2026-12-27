@@ -8,12 +8,12 @@ const emit = defineEmits<{ edit: [] }>();
 
 type Section = "changes" | "orders" | "risks" | "search" | "digest" | "profile";
 const sections: { id: Section; title: string }[] = [
-  { id: "changes", title: "Что изменилось" },
-  { id: "orders", title: "Новые заказы" },
-  { id: "risks", title: "Ваши риски" },
-  { id: "search", title: "Поиск" },
-  { id: "digest", title: "Дайджест" },
-  { id: "profile", title: "Профиль закупок" },
+  { id: "changes", title: "Изменения", icon: "◷" },
+  { id: "orders", title: "Заказы", icon: "▤" },
+  { id: "risks", title: "Риски", icon: "◇" },
+  { id: "search", title: "Поиск", icon: "⌕" },
+  { id: "digest", title: "Дайджест", icon: "▦" },
+  { id: "profile", title: "Профиль", icon: "⚙" },
 ];
 const activeSection = ref<Section>("changes");
 
@@ -181,7 +181,7 @@ watch(() => props.business.id, loadWorkspace);
 
     <nav class="owner-nav" aria-label="Разделы BMS">
       <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" @click="activeSection = section.id">
-        {{ section.title }}
+        <span class="owner-nav-icon" aria-hidden="true">{{ section.icon }}</span><span class="owner-nav-label">{{ section.title }}</span>
       </button>
     </nav>
 
@@ -287,7 +287,8 @@ watch(() => props.business.id, loadWorkspace);
 </template>
 
 <style scoped>
-.owner-dashboard { display:grid; gap:22px; }
+.owner-dashboard { display:grid; grid-template-columns:176px minmax(0,1fr); align-items:start; gap:22px; }
+.owner-heading,.owner-business,.owner-disclaimer { grid-column:1 / -1; }
 .owner-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; }
 .owner-heading h1 { margin:0; font-size:clamp(26px,4vw,36px); letter-spacing:-.04em; }
 .owner-intro { max-width:650px; margin:9px 0 0; font-size:13px; line-height:1.55; }
@@ -297,8 +298,13 @@ watch(() => props.business.id, loadWorkspace);
 .owner-business-meta span { border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font-size:11px; }
 .owner-business-action { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; white-space:nowrap; }
 .owner-status-dot { width:7px; height:7px; border-radius:50%; background:#35b779; }
-.owner-nav { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:10px; }
-.owner-nav button { border:1px solid transparent; background:transparent; color:var(--muted); border-radius:9px; padding:9px 12px; font:inherit; font-size:12px; cursor:pointer; }
+.owner-nav { grid-column:1; grid-row:3; display:flex; flex-direction:column; gap:5px; position:sticky; top:18px; border-right:1px solid var(--line); padding:0 12px 0 0; min-width:0; }
+.owner-nav button { display:flex; align-items:center; gap:11px; min-height:42px; text-align:left; width:100%; }
+.owner-nav-icon { width:20px; flex:0 0 20px; text-align:center; font-size:17px; line-height:1; }
+.owner-nav-label { min-width:0; }
+.owner-section { grid-column:2; grid-row:3; }
+.owner-nav button { border:1px solid transparent; background:transparent; color:var(--muted); border-radius:10px; padding:9px 10px; font:inherit; font-size:12px; cursor:pointer; transition:background .16s ease,color .16s ease,border-color .16s ease; }
+.owner-nav button:hover { background:var(--surface-2); color:var(--text); }
 .owner-nav button.active { background:var(--surface); border-color:var(--line); color:var(--text); }
 .owner-section { display:grid; gap:14px; min-width:0; }
 .owner-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
