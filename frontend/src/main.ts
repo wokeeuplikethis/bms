@@ -3,6 +3,8 @@ import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
+import InviteAcceptPage from "./pages/InviteAcceptPage.vue";
+import ResetPasswordPage from "./pages/ResetPasswordPage.vue";
 import "./styles.css";
 
 const dashboardSections = [
@@ -20,6 +22,8 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/login", component: LoginPage },
+    { path: "/invite/:token", component: InviteAcceptPage },
+    { path: "/reset-password/:token", component: ResetPasswordPage },
     { path: "/", redirect: "/today" },
     ...dashboardSections.map(([section, path]) => ({
       path,
