@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.core.database import SessionLocal
 from app.models.legislation import LawSource
 from app.services.source_sync import sync_source
+from app.services.notification_scheduler import generate_scheduled_notifications
 
 logger = logging.getLogger(__name__)
 _LOCK_NAME = "legislation-source-poll"
@@ -55,6 +56,7 @@ def run_due_sources() -> None:
             if due:
                 result = sync_source(db, source)
                 logger.info("Legislation source polling result: %s", result)
+        generate_scheduled_notifications(db)
         logger.info("Legislation source polling finished")
     except Exception:
         db.rollback()
