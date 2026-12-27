@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch the current official Rosstat OKVED2 CSV and update the versioned app catalog."""
+# Trigger an immediate manual verification run through the push workflow.
 import csv
 import hashlib
 import io
