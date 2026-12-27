@@ -5,8 +5,9 @@ from app.models.procurement import ProcurementProfile
 from app.models.procurement_data import ProcurementSource, ProcurementNotice, ProcurementContract, ProcurementSyncRun
 from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange
 from app.models.okpd2 import Okpd2Code, Okpd2CatalogMeta
+from app.models.notifications import NotificationEvent, NotificationPreference
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference",
 ]
