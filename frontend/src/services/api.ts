@@ -103,6 +103,7 @@ export const api = {
     return response.json() as Promise<{ imported: number; total: number }>;
   },
   legislationSources: () => request<LawSource[]>("/legislation/sources"),
+  updateLawSource: (id:string,payload:{is_enabled?:boolean;polling_interval_minutes?:number}) => request<{id:string;is_enabled:boolean;polling_interval_minutes:number}>(`/legislation/admin/sources/${id}`,{method:"PATCH",body:JSON.stringify(payload)}),
   legalDocuments: () => request<LegalDocument[]>("/legislation/documents"),
   businessFeed: (businessId:string) => request<BusinessFeedItem[]>(`/legislation/business-feed/${businessId}`),
   procurementProfile: (businessId:string) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`),
