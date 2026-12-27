@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import BmsIcon from "./BmsIcon.vue";
 import { api, type NotificationFeed, type NotificationPreferences } from "../services/api";
 
@@ -51,6 +51,8 @@ async function savePreferences() {
   } catch (e) { error.value = e instanceof Error ? e.message : "Не удалось сохранить настройки"; }
   finally { savingPreferences.value = false; }
 }
+onMounted(load);
+
 function formatDate(value: string) {
   return new Date(value).toLocaleString("ru-RU", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
 }
