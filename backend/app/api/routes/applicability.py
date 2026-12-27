@@ -13,7 +13,7 @@ from app.models.applicability import ApplicabilityResult, ApplicabilityRule
 from app.models.identity import User
 from app.models.territory import Territory
 from app.services.audit import record_admin_audit
-from app.services.oktmo_import import sync_territory_catalog
+from app.services.oktmo_import import import_bundled_territory_catalog
 from app.services.applicability import recalculate_applicability
 
 router = APIRouter(prefix="/applicability", tags=["applicability"])
@@ -148,7 +148,7 @@ def territory_catalog_status(user: User = Depends(get_current_user), db: Session
         "counts": {level: count for level, count in rows},
         "last_updated_at": last_updated,
         "automatic_updates": True,
-        "update_schedule": "Ежедневно в 03:20 UTC",
+        "update_schedule": "Ежедневно в 04:23 UTC",
     }
 
 
@@ -160,13 +160,13 @@ def sync_territories(
 ):
     _require_admin(user)
     try:
-        result = sync_territory_catalog(db)
+        result = import_bundled_territory_catalog(db)
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=502, detail="Не удалось обновить справочник ОКТМО с сайта Росстата") from exc
+        raise HTTPException(status_code=502, detail="Не удалось применить проверенную версию справочника ОКТМО") from exc
     record_admin_audit(db, user.id, "territories.synced", "territories", None, result)
     db.commit()
     return result
