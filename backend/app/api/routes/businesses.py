@@ -21,6 +21,10 @@ def list_businesses(user: User = Depends(get_current_user), db: Session = Depend
 def create_business(payload: BusinessCreate, user: User = Depends(require_csrf), db: Session = Depends(get_db)):
     business = Business(owner_user_id=user.id, **payload.model_dump())
     db.add(business)
+    db.flush()
+    # A newly created business must immediately receive applicability results
+    # for documents that were already ingested.
+    recalculate_applicability(db, business_ids=[business.id])
     db.commit()
     db.refresh(business)
     return business
