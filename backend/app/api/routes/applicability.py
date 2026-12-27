@@ -14,6 +14,7 @@ from app.models.identity import User
 from app.models.territory import Territory
 from app.services.audit import record_admin_audit
 from app.services.oktmo_import import sync_territory_catalog
+from app.services.applicability import recalculate_applicability
 
 router = APIRouter(prefix="/applicability", tags=["applicability"])
 
@@ -78,6 +79,7 @@ def create_applicability_rule(payload: ApplicabilityRulePayload, user: User = De
     rule = ApplicabilityRule(**payload.model_dump(), version=1)
     db.add(rule)
     db.flush()
+    recalculate_applicability(db)
     record_admin_audit(db, user.id, "applicability_rule.created", "applicability_rule", str(rule.id), payload.model_dump())
     db.commit()
     db.refresh(rule)
@@ -101,6 +103,7 @@ def update_applicability_rule(rule_id: UUID, payload: ApplicabilityRulePayload, 
     for key, value in payload.model_dump().items():
         setattr(rule, key, value)
     rule.version += 1
+    recalculate_applicability(db)
     record_admin_audit(db, user.id, "applicability_rule.updated", "applicability_rule", str(rule.id), {"before": before, "after": payload.model_dump(), "version": rule.version})
     db.commit()
     db.refresh(rule)
