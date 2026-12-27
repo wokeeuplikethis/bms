@@ -30,6 +30,11 @@ class LegalDocumentResponse(BaseModel):
     legal_status: str
     published_at: datetime | None
     first_seen_at: datetime
+    territory_level: str = "unknown"
+    territory_code: str | None = None
+    topics: list[str] = []
+    legal_forms: list[str] = []
+    procurement_law: str | None = None
 
 
 class SourceSyncResponse(BaseModel):
