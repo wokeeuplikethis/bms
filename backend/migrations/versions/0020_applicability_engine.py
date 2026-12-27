@@ -65,7 +65,7 @@ def upgrade():
     op.create_table(
         "applicability_rules",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("slug", sa.String(100), nullable=False, unique=True),
+        sa.Column("slug", sa.String(100), nullable=False),
         sa.Column("topic", sa.String(120), nullable=False),
         sa.Column("conditions", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column("include_terms", postgresql.JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")),
@@ -77,7 +77,7 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
-    op.create_index("ix_applicability_rules_slug", "applicability_rules", ["slug"])
+    op.create_index("ix_applicability_rules_slug", "applicability_rules", ["slug"], unique=True)
 
     op.create_table(
         "applicability_results",
