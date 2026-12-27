@@ -308,6 +308,7 @@ def store_legal_snapshot(
                 previous_version_id=previous.id,
                 current_version_id=version.id,
                 section_path=item["section_path"],
+                previous_section_path=item.get("previous_section_path"),
                 change_type=item["change_type"],
                 before_text=item["before_text"],
                 after_text=item["after_text"],
