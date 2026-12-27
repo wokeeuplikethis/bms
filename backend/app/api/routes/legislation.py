@@ -360,7 +360,9 @@ def list_business_legal_changes(
     profile = db.query(ProcurementProfile).filter(
         ProcurementProfile.business_id == business.id
     ).first()
-    law = profile.procurement_law if profile else "both"
+    if profile is None or profile.participation_status not in {"planning", "participating"}:
+        return []
+    law = profile.procurement_law
     law_conditions = []
     if law in {"44_fz", "both"}:
         law_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
