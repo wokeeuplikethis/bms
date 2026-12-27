@@ -214,9 +214,9 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
         selected_laws = {"44_fz", "223_fz"} if procurement_profile.procurement_law == "both" else {procurement_profile.procurement_law}
         law_conditions = []
         if "44_fz" in selected_laws:
-            law_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
+            law_conditions.append(LegalDocument.law_code == "44_fz")
         if "223_fz" in selected_laws:
-            law_conditions.append(LegalDocument.title.ilike("%223-ФЗ%"))
+            law_conditions.append(LegalDocument.law_code == "223_fz")
         if law_conditions:
             changes = db.query(LegalChange, LegalDocument, LawSource.name).join(
                 LegalDocument, LegalDocument.id == LegalChange.document_id
