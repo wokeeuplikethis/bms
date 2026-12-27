@@ -219,3 +219,14 @@ def test_procurement_law_document_is_excluded_when_other_law_is_selected():
     )
     assert result["status"] == "not_relevant"
     assert result["matched_rules"] == []
+
+
+
+def test_applicability_result_explains_matched_profile_traits():
+    result = evaluate_document_applicability(
+        business(tax_regime="USN"),
+        document(),
+        [rule()],
+    )
+    assert result["status"] == "relevant"
+    assert {"field": "налоговый режим", "values": ["USN"]} in result["matched_traits"]
