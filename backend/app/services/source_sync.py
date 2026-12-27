@@ -13,6 +13,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.models.legislation import LawSource, LegalDocument, SourceSyncRun
+from app.services.pravo_consolidated import sync_pravo_consolidated_source
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 MAX_FEED_BYTES = 3 * 1024 * 1024
@@ -216,6 +217,33 @@ def sync_source(db: Session, source: LawSource) -> dict:
     db.add(run)
     db.commit()
     try:
+        if source.access_mode == "pravo_consolidated":
+            result = sync_pravo_consolidated_source(db, source)
+            now = datetime.now(timezone.utc)
+            errors = result.get("errors") or []
+            source.last_checked_at = now
+            source.last_success_at = now
+            source.last_error = "; ".join(errors)[:2000] if errors else None
+            run.status = "partial" if errors else "success"
+            run.items_seen = result["items_seen"]
+            run.items_created = result["items_created"]
+            run.items_updated = result["items_updated"]
+            run.error = source.last_error
+            run.finished_at = now
+            db.commit()
+            return {
+                "source": source.slug,
+                "status": run.status,
+                "items_seen": run.items_seen,
+                "items_created": run.items_created,
+                "items_updated": run.items_updated,
+                "versions_created": result["versions_created"],
+                "chunks_created": result["chunks_created"],
+                "changes_created": result["changes_created"],
+                "documents": result["documents"],
+                "errors": errors,
+            }
+
         feed_url = _safe_feed_url(source)
         with httpx.Client(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", "Cache-Control": "no-cache", "Accept-Language": "ru-RU,ru;q=0.9", "Referer": "https://www.nalog.gov.ru/rn77/"}) as client:
             response = client.get(feed_url)
