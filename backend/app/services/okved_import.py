@@ -5,14 +5,15 @@ import logging
 import re
 from pathlib import Path
 
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
-from app.models.business import OkvedCode
+from app.models.business import BusinessOkved, OkvedCode
 
 logger = logging.getLogger(__name__)
-CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
+CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CATALOG_PATH = DATA_DIR / "okved.csv"
 MANIFEST_PATH = DATA_DIR / "okved-source.json"
@@ -30,7 +31,7 @@ def _decode(raw: bytes) -> str:
 def parse_okved_csv(raw: bytes) -> list[tuple[str, str]]:
     content = _decode(raw)
     try:
-        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\t")
+        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\\t")
     except csv.Error:
         dialect = csv.excel
     parsed: dict[str, str] = {}
@@ -51,18 +52,52 @@ def parse_okved_csv(raw: bytes) -> list[tuple[str, str]]:
 
 
 def import_okved_rows(db: Session, rows: list[tuple[str, str]]) -> int:
+    """Apply an authoritative catalog snapshot without deleting business-code links.
+
+    Codes missing from the new snapshot are retained and marked inactive. Their
+    business_okved rows remain untouched, so historical associations stay intact.
+    """
     if not rows:
         raise ValueError("Каталог ОКВЭД пуст")
-    statement = insert(OkvedCode).values([
-        {"code": code, "name": name, "is_active": True} for code, name in rows
-    ])
-    statement = statement.on_conflict_do_update(
-        index_elements=[OkvedCode.code],
-        set_={"name": statement.excluded.name, "is_active": True},
-    )
-    result = db.execute(statement)
-    db.commit()
-    return result.rowcount or len(rows)
+
+    codes = [code for code, _ in rows]
+    if len(codes) != len(set(codes)):
+        raise ValueError("Каталог содержит повторяющиеся коды ОКВЭД")
+
+    try:
+        links_before = db.query(func.count(BusinessOkved.business_id)).scalar() or 0
+
+        statement = insert(OkvedCode).values([
+            {"code": code, "name": name, "is_active": True} for code, name in rows
+        ])
+        statement = statement.on_conflict_do_update(
+            index_elements=[OkvedCode.code],
+            set_={"name": statement.excluded.name, "is_active": True},
+        )
+        db.execute(statement)
+
+        # Do not delete obsolete codes: existing business_okved rows reference them.
+        # Marking them inactive hides them from new selections but preserves history.
+        db.query(OkvedCode).filter(
+            OkvedCode.code.notin_(codes)
+        ).update(
+            {OkvedCode.is_active: False},
+            synchronize_session=False,
+        )
+
+        db.flush()
+        links_after = db.query(func.count(BusinessOkved.business_id)).scalar() or 0
+        if links_after != links_before:
+            raise RuntimeError(
+                "Количество связей бизнеса с ОКВЭД изменилось во время импорта; "
+                "обновление отменено"
+            )
+
+        db.commit()
+        return len(rows)
+    except Exception:
+        db.rollback()
+        raise
 
 
 def import_bundled_catalog(db: Session | None = None) -> int:
