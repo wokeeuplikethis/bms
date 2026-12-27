@@ -3,9 +3,9 @@ from app.models.business import Business, BusinessOkved, OkvedCode, Region
 from app.models.legislation import LawSource, LegalDocument, SourceSyncRun
 from app.models.procurement import ProcurementProfile
 from app.models.procurement_data import ProcurementSource, ProcurementNotice, ProcurementContract, ProcurementSyncRun
-from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange
+from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange\nfrom app.models.okpd2 import Okpd2Code, Okpd2CatalogMeta
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta",
 ]
