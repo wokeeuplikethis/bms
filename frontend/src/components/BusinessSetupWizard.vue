@@ -22,11 +22,11 @@ onMounted(async()=>{
     procurementLaw.value=profile.procurement_law||"both";
   }catch(e){error.value=e instanceof Error?e.message:"Не удалось загрузить закупочный профиль";}
 });
-async function saveProcurement(andContinue=true){
+async function saveProcurement(){
   saving.value=true;error.value="";
   try{
     await api.saveProcurementProfile(props.businessId,{okpd2_codes:okpd2Codes.value,procurement_law:procurementLaw.value,participation_status:participationStatus.value,min_amount:null,max_amount:null,experience_years:null});
-    if(andContinue)await loadResults();
+    await loadResults();
   }catch(e){error.value=e instanceof Error?e.message:"Не удалось сохранить профиль закупок";}
   finally{saving.value=false;}
 }
@@ -58,7 +58,7 @@ function complete(){emit("complete");}
     <label>Закон о закупках<select v-model="procurementLaw"><option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option><option value="both">44-ФЗ и 223-ФЗ</option></select></label>
     <div class="setup-okpd"><label>Коды ОКПД2</label><Okpd2Editor v-model="okpd2Codes"/></div>
     <p v-if="error" class="error">{{error}}</p>
-    <div class="setup-actions"><button class="text-button" @click="step=2">Назад</button><button class="secondary-button" :disabled="saving" @click="saveProcurement(false)">Пропустить ОКПД2</button><button class="primary-button" :disabled="saving" @click="saveProcurement(true)">{{saving?"Сохраняем…":"Сохранить и продолжить"}}</button></div>
+    <div class="setup-actions"><button class="text-button" @click="step=2">Назад</button><button class="secondary-button" :disabled="saving" @click="okpd2Codes=[];saveProcurement()">Пропустить ОКПД2</button><button class="primary-button" :disabled="saving" @click="saveProcurement()">{{saving?"Сохраняем…":"Сохранить и продолжить"}}</button></div>
   </div>
   <div v-else class="panel setup-step setup-results">
     <h2>Первые результаты</h2><p class="muted">BMS проверила сохранённые данные. Нулевое количество совпадений не означает, что изменений или закупок нет: оно означает, что сейчас система не получила подтверждённых совпадений по подключённым источникам.</p>
