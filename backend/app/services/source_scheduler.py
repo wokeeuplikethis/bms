@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -7,7 +8,8 @@ from app.core.database import SessionLocal, engine
 from app.models.legislation import LawSource
 from app.services.source_sync import sync_source
 
-_LOCK_KEY = 731904221
+logger = logging.getLogger(__name__)
+_LOCK_KEY = 731904222
 scheduler = BackgroundScheduler(timezone="UTC")
 
 
@@ -22,7 +24,9 @@ def run_due_sources() -> None:
         ).scalar())
         lock_connection.commit()
         if not lock_acquired:
+            logger.warning("Legislation polling skipped: another replica holds the scheduler lock")
             return
+        logger.info("Legislation source polling started")
 
         now = datetime.now(timezone.utc)
         sources = db.query(LawSource).filter(
@@ -34,7 +38,9 @@ def run_due_sources() -> None:
                 now - source.last_checked_at >= timedelta(minutes=source.polling_interval_minutes)
             )
             if due:
-                sync_source(db, source)
+                result = sync_source(db, source)
+                logger.info("Legislation source polling result: %s", result)
+        logger.info("Legislation source polling finished")
     finally:
         if lock_acquired:
             try:
