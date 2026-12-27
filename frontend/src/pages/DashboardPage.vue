@@ -118,7 +118,7 @@ function openEditForm(business: Business) {
   hasEmployees.value = business.has_employees === null ? "unknown" : business.has_employees ? "yes" : "no";
   error.value = "";
   showForm.value = true;
-  void loadRegions();
+  void loadRegions().then(() => { if (!municipalityCode.value && regionCode.value && municipalityQuery.value.trim().length >= 2) void searchMunicipalities(); });
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
