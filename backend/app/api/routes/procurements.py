@@ -74,12 +74,19 @@ def list_business_notices(
     profile = db.query(ProcurementProfile).filter(
         ProcurementProfile.business_id == business.id
     ).first()
-    if profile is None or not profile.okpd2_codes:
+    if profile is None or profile.participation_status not in {"planning", "participating"}:
         return {
             "items": [],
             "profile_configured": False,
             "source_status": procurement_status(user, db),
-            "message": "Сначала укажите коды ОКПД2 в профиле закупок.",
+            "message": "Укажите в профиле, планируете ли вы участвовать в закупках. Пока это не указано, закупочные предложения не включаются в мониторинг.",
+        }
+    if not profile.okpd2_codes:
+        return {
+            "items": [],
+            "profile_configured": False,
+            "source_status": procurement_status(user, db),
+            "message": "Добавьте коды ОКПД2, чтобы подбирать закупки по предмету вашей деятельности.",
         }
 
     source = db.query(ProcurementSource).filter(
