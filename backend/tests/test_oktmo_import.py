@@ -19,7 +19,7 @@ def test_parse_oktmo_csv_rejects_unrecognized_schema():
     try:
         parse_oktmo_csv(payload)
     except ValueError as exc:
-        assert "обязательные столбцы" in str(exc)
+        assert "не найдены" in str(exc)
     else:
         raise AssertionError("Expected a schema validation error")
 
