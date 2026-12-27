@@ -83,7 +83,7 @@ def import_okpd2_rows(
         code_set = set(codes)
         for code, name in ordered:
             parent = _parent(code)
-            if parent and parent not in code_set:
+            if parent and parent not in code_set and db.get(Okpd2Code, parent) is None:
                 parent = None
             statement = insert(Okpd2Code).values({
                 "code": code,
