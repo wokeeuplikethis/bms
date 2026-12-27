@@ -351,7 +351,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     </nav>
 
     <TodayPanel v-if="activeSection === 'today'" :signals="signals" :data-status="todayDataStatus" :loading="signalsLoading" :error="signalsError" @open-tasks="selectSection('tasks')" />
-    <TasksDeadlinesPanel v-else-if="activeSection === 'tasks'" :business-id="business.id" :signals="signals" :loading="signalsLoading" @refresh="loadSignals" />
+    <TasksDeadlinesPanel v-else-if="activeSection === 'tasks'" :business-id="business.id" :signals="signals" :loading="signalsLoading" :error="signalsError" @refresh="loadSignals" />
 
     <section v-else-if="activeSection === 'changes'" class="owner-section">
       <div class="owner-section-heading">
