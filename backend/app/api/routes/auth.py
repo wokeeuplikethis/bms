@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_session, get_current_user, require_csrf
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import create_session, hash_password, verify_password
+from app.core.security import create_session, digest, hash_password, verify_password
 from app.models.identity import User, UserSession
 from app.schemas.auth import AuthResponse, LoginRequest, SetupRequest, UserResponse
 
@@ -39,6 +39,14 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
 @router.get("/me", response_model=UserResponse)
 def me(user: User = Depends(get_current_user)):
     return UserResponse(id=str(user.id), email=user.email, role=user.role)
+
+@router.get("/session", response_model=AuthResponse)
+def restore_session(context: tuple[User, UserSession] = Depends(get_current_session), db: Session = Depends(get_db)):
+    csrf = secrets.token_urlsafe(32)
+    context[1].csrf_hash = digest(csrf)
+    db.commit()
+    user = context[0]
+    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
 
 @router.post("/logout", status_code=204)
 def logout(response: Response, context: tuple[User, UserSession] = Depends(get_current_session), user: User = Depends(require_csrf), db: Session = Depends(get_db)):
