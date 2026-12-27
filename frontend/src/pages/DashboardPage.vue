@@ -31,6 +31,7 @@ const editingId = ref<string | null>(null);
 const legalForm = ref<"IP" | "LEGAL_ENTITY">("IP");
 const displayName = ref("");
 const regionCode = ref("");
+const legacyRegionCode = ref("");
 const municipalityCode = ref("");
 const municipality = ref("");
 const municipalityQuery = ref("");
@@ -54,6 +55,7 @@ function resetForm() {
   legalForm.value = "IP";
   displayName.value = "";
   regionCode.value = "";
+  legacyRegionCode.value = "";
   municipalityCode.value = "";
   municipality.value = "";
   municipalityOptions.value = [];
@@ -94,7 +96,6 @@ function selectMunicipality(item: Territory) {
 function changeRegion() {
   municipalityCode.value = "";
   municipality.value = "";
-  municipalityQuery.value = "";
   municipalityOptions.value = [];
 }
 function openCreateForm() {
@@ -108,6 +109,7 @@ function openEditForm(business: Business) {
   legalForm.value = business.legal_form;
   displayName.value = business.display_name;
   regionCode.value = business.region_territory_code ?? "";
+  legacyRegionCode.value = business.region_territory_code ? "" : (business.region_code ?? "");
   municipalityCode.value = business.municipality_code ?? "";
   municipality.value = business.municipality ?? "";
   municipalityQuery.value = business.municipality ?? "";
@@ -166,7 +168,7 @@ async function saveBusiness() {
     legal_form: legalForm.value,
     display_name: displayName.value.trim(),
     country_code: "RU",
-    region_code: regionCode.value || null,
+    region_code: regionCode.value || legacyRegionCode.value || null,
     region_territory_code: regionCode.value || null,
     municipality_code: municipalityCode.value || null,
     municipality: municipality.value.trim() || null,
@@ -330,6 +332,7 @@ onMounted(() => {
               <option v-for="item in regionOptions" :key="item.code" :value="item.code">{{ item.name }}</option>
             </select>
             <span class="field-hint">Используется официальный код территории Росстата.</span>
+            <span v-if="legacyRegionCode" class="field-hint">Старое значение «{{ legacyRegionCode }}» не сопоставлено со справочником и пока не участвует в территориальном отборе.</span>
           </label>
           <label>
             Муниципальное образование
