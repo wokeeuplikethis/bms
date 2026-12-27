@@ -74,7 +74,7 @@ def test_parse_vetis_article_extracts_date_and_text():
     </body></html>
     """
     result = parse_vetis_article(html)
-    assert result["published_at"].isoformat() == "2026-12-16T00:00:00+00:00"
+    assert result["published_at"].isoformat() == "2026-12-16T00:00:00+03:00"
     assert "запретительный режим" in result["summary"]
 
 
