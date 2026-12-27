@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models.legislation import LawSource, LegalDocument, SourceSyncRun
 
-USER_AGENT = "BMS-LegalMonitor/0.1 (+https://github.com/wokeeuplikethis/bms)"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 MAX_FEED_BYTES = 3 * 1024 * 1024
 MAX_ITEMS = 250
 
@@ -76,8 +76,9 @@ def parse_feed(payload: bytes) -> list[dict]:
         raise ValueError("Источник вернул не RSS/Atom XML; публикации не импортированы")
     entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
     if not entries:
-        child_names = [child.tag.rsplit("}", 1)[-1] for child in list(root)[:12]]
-        raise ValueError(f"RSS/Atom-лента не содержит записей (root={root_name}, children={child_names})")
+        channel = next((child for child in root if child.tag.rsplit("}", 1)[-1].lower() == "channel"), None)
+        child_names = [child.tag.rsplit("}", 1)[-1] for child in list(channel)[:20]] if channel is not None else []
+        raise ValueError(f"RSS/Atom-лента не содержит записей (root={root_name}, channel_children={child_names})")
     parsed_items = []
     for entry in entries[:MAX_ITEMS]:
         title = _text(entry, ("title",))
@@ -106,7 +107,7 @@ def sync_source(db: Session, source: LawSource) -> dict:
     db.commit()
     try:
         feed_url = _safe_feed_url(source)
-        with httpx.Client(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", "Cache-Control": "no-cache"}) as client:
+        with httpx.Client(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", "Cache-Control": "no-cache", "Accept-Language": "ru-RU,ru;q=0.9", "Referer": "https://www.nalog.gov.ru/rn77/"}) as client:
             response = client.get(feed_url)
             response.raise_for_status()
             if len(response.content) > MAX_FEED_BYTES:
