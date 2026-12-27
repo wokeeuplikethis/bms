@@ -40,6 +40,7 @@ const signals = ref<BusinessSignal[]>([]);
 const signalsLoading = ref(false);
 const signalsError = ref("");
 const todayDataStatus = ref<Array<{kind:string;label:string}>>([]);
+const todayNewThisWeek = ref(0);
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
 const feedError = ref("");
@@ -287,6 +288,7 @@ async function loadSignals() {
     signals.value = await api.businessSignals(props.business.id);
     const today = await api.todayOverview(props.business.id);
     todayDataStatus.value = today.data_status;
+    todayNewThisWeek.value = today.new_this_week;
   } catch (error) {
     signalsError.value = error instanceof Error ? error.message : "Не удалось загрузить задачи и сигналы";
   } finally {
@@ -350,7 +352,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
       </div>
     </nav>
 
-    <TodayPanel v-if="activeSection === 'today'" :signals="signals" :data-status="todayDataStatus" :loading="signalsLoading" :error="signalsError" @open-tasks="selectSection('tasks')" />
+    <TodayPanel v-if="activeSection === 'today'" :signals="signals" :data-status="todayDataStatus" :new-this-week="todayNewThisWeek" :loading="signalsLoading" :error="signalsError" @open-tasks="selectSection('tasks')" />
     <TasksDeadlinesPanel v-else-if="activeSection === 'tasks'" :business-id="business.id" :signals="signals" :loading="signalsLoading" :error="signalsError" @refresh="loadSignals" />
 
     <section v-else-if="activeSection === 'changes'" class="owner-section">
