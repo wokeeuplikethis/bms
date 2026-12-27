@@ -127,7 +127,7 @@ def search_business_documents(
 
     conditions = []
     for token in tokens:
-        pattern = f"%{token.replace('%', r'\\%').replace('_', r'\\_')}%"
+        pattern = f"%{token.replace('%', r'\%').replace('_', r'\_')}%"
         conditions.append(or_(
             LegalDocument.title.ilike(pattern, escape="\\"),
             LegalDocument.summary.ilike(pattern, escape="\\"),
