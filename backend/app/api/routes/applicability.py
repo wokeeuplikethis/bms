@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -32,6 +32,18 @@ class ApplicabilityRulePayload(BaseModel):
     weight: int = Field(default=50, ge=0, le=100)
     explanation: str = Field(min_length=10, max_length=3000)
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def validate_condition_keys(self):
+        allowed = {
+            "legal_forms", "okved_prefixes", "okpd2_prefixes", "tax_regimes",
+            "has_employees", "procurement_participation", "procurement_laws",
+            "region_codes", "municipality_codes", "country_codes",
+        }
+        unknown = set(self.conditions) - allowed
+        if unknown:
+            raise ValueError("Неизвестные признаки профиля: " + ", ".join(sorted(unknown)))
+        return self
 
 
 def _rule_payload(rule: ApplicabilityRule, affected_businesses: int = 0) -> dict:
