@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "backend" / "data"
 CSV_PATH = DATA_DIR / "okved.csv"
 MANIFEST_PATH = DATA_DIR / "okved-source.json"
-FILE_RE = re.compile(r"data-(\\d{8}T\\d{4})-structure-20180402T1704\\.csv")
-CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
+FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-20180402T1704\.csv")
+CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
 
 
 def fetch(url: str) -> bytes:
@@ -87,7 +87,7 @@ def main() -> None:
     rows = parse_rows(raw)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     normalized = io.StringIO(newline="")
-    writer = csv.writer(normalized, lineterminator="\\n")
+    writer = csv.writer(normalized, lineterminator="\n")
     writer.writerow(["code", "name"])
     writer.writerows(rows)
     normalized_bytes = normalized.getvalue().encode("utf-8")
@@ -101,7 +101,7 @@ def main() -> None:
         "sha256": hashlib.sha256(normalized_bytes).hexdigest(),
     }
     MANIFEST_PATH.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(
         f"Обновлён каталог {filename}: {len(rows)} кодов; "
