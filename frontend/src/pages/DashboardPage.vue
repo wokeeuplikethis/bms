@@ -8,7 +8,7 @@ const legalForm=ref<"IP"|"LEGAL_ENTITY">("IP"), displayName=ref(""), taxRegime=r
 const hasEmployees=ref<"unknown"|"yes"|"no">("unknown");
 const dark=ref(localStorage.getItem("bms-theme")!=="light");
 function toggleTheme(){dark.value=!dark.value;localStorage.setItem("bms-theme",dark.value?"dark":"light");document.documentElement.dataset.theme=dark.value?"dark":"light";}
-async function load(){try{user.value=await api.me();businesses.value=await api.businesses();}catch{await router.replace("/login");}finally{loading.value=false;}}
+async function load(){try{user.value=await api.restore();businesses.value=await api.businesses();}catch{await router.replace("/login");}finally{loading.value=false;}}
 async function createBusiness(){
  error.value="";
  try{
