@@ -17,6 +17,7 @@ const impersonationError = ref("");
 const impersonationBusy = ref(false);
 const showForm = ref(false);
 const adminSection = ref<"overview" | "businesses" | "sources" | "catalog">("overview");
+const adminNavCollapsed = ref(false);
 const editingId = ref<string | null>(null);
 
 const legalForm = ref<"IP" | "LEGAL_ENTITY">("IP");
@@ -160,7 +161,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="page-content" :class="{ 'admin-layout': user?.role === 'admin' && !user?.is_impersonating }">
+    <section class="page-content" :class="{ 'admin-layout': user?.role === 'admin' && !user?.is_impersonating, 'admin-layout-collapsed': adminNavCollapsed }">
       <template v-if="loading">
         <div class="panel muted loading-state">Загрузка рабочего пространства…</div>
       </template>
@@ -182,11 +183,12 @@ onMounted(() => {
         <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
       </div>
 
-      <nav v-if="user?.role === 'admin' && !user?.is_impersonating" class="admin-workspace-nav" aria-label="Разделы администрирования">
-        <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon">⌂</span><span>Обзор</span></button>
-        <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon">▣</span><span>Бизнесы</span></button>
-        <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon">◷</span><span>Источники</span></button>
-        <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon">▤</span><span>Справочники</span></button>
+      <nav v-if="user?.role === 'admin' && !user?.is_impersonating" class="admin-workspace-nav" :class="{ collapsed: adminNavCollapsed }" aria-label="Разделы администрирования">
+        <button class="admin-nav-toggle" type="button" :title="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="adminNavCollapsed = !adminNavCollapsed"><span aria-hidden="true">{{ adminNavCollapsed ? "»" : "«" }}</span><span class="admin-nav-label">{{ adminNavCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
+        <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon">⌂</span><span class="admin-nav-label">Обзор</span></button>
+        <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Бизнесы</span></button>
+        <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon">◷</span><span class="admin-nav-label">Источники</span></button>
+        <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon">▤</span><span class="admin-nav-label">Справочники</span></button>
       </nav>
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><OkvedCatalogImport /></div>
