@@ -12,6 +12,8 @@ const businesses = ref<Business[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
+const impersonationError = ref("");
+const impersonationBusy = ref(false);
 const showForm = ref(false);
 const editingId = ref<string | null>(null);
 
@@ -59,6 +61,7 @@ function openEditForm(business: Business) {
 }
 
 async function load() {
+  loading.value = true;
   try {
     user.value = await api.restore();
     businesses.value = await api.businesses();
@@ -66,6 +69,34 @@ async function load() {
     await router.replace("/login");
   } finally {
     loading.value = false;
+  }
+}
+
+async function enterAsUser(business: Business) {
+  impersonationBusy.value = true;
+  impersonationError.value = "";
+  try {
+    await api.startImpersonation(business.id);
+    await load();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    impersonationError.value = e instanceof Error ? e.message : "Не удалось открыть тестовый интерфейс";
+  } finally {
+    impersonationBusy.value = false;
+  }
+}
+
+async function exitAsUser() {
+  impersonationBusy.value = true;
+  impersonationError.value = "";
+  try {
+    await api.stopImpersonation();
+    await load();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    impersonationError.value = e instanceof Error ? e.message : "Не удалось вернуться в админ-режим";
+  } finally {
+    impersonationBusy.value = false;
   }
 }
 
@@ -114,6 +145,10 @@ onMounted(() => {
 
 <template>
   <main class="app-shell">
+    <div v-if="user?.is_impersonating" class="impersonation-banner">
+      <div><strong>Тестовый режим пользователя</strong><span>Вы просматриваете BMS от имени {{ user.email }}. Административные действия отключены.</span></div>
+      <button class="impersonation-exit" :disabled="impersonationBusy" @click="exitAsUser">{{ impersonationBusy ? "Возвращаем…" : "Вернуться в админ-аккаунт" }}</button>
+    </div>
     <header class="topbar">
       <div class="brand"><span class="brand-mark small">B</span><span>BMS</span></div>
       <div class="top-actions">
@@ -133,7 +168,8 @@ onMounted(() => {
         <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
       </div>
 
-      <div v-if="user?.role === 'admin'" class="section-block"><OkvedCatalogImport /></div>
+      <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
+      <div v-if="user?.role === 'admin' && !user?.is_impersonating" class="section-block"><OkvedCatalogImport /></div>
       <LegislationPanel v-if="user" />
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
@@ -155,7 +191,10 @@ onMounted(() => {
           <article v-for="business in businesses" :key="business.id" class="business-card panel">
             <div class="business-card-top">
               <span class="business-type">{{ business.legal_form === "IP" ? "ИНДИВИДУАЛЬНЫЙ ПРЕДПРИНИМАТЕЛЬ" : "ЮРИДИЧЕСКОЕ ЛИЦО" }}</span>
-              <button class="text-button edit-button" @click="openEditForm(business)">Изменить</button>
+              <div class="business-card-actions">
+                <button v-if="user?.role === 'admin' && !user?.is_impersonating" class="text-button impersonate-button" :disabled="impersonationBusy" @click="enterAsUser(business)">Открыть как пользователь ↗</button>
+                <button class="text-button edit-button" @click="openEditForm(business)">Изменить</button>
+              </div>
             </div>
             <h3>{{ business.display_name }}</h3>
             <p class="muted">{{ business.tax_regime || "Налоговый режим не указан" }}</p>
