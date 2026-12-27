@@ -38,7 +38,9 @@ def upgrade():
 
     op.add_column("businesses", sa.Column("country_code", sa.String(2), nullable=False, server_default="RU"))
     op.add_column("businesses", sa.Column("municipality_code", sa.String(32), nullable=True))
+    op.add_column("businesses", sa.Column("region_territory_code", sa.String(32), nullable=True))
     op.create_foreign_key("fk_business_municipality_territory", "businesses", "territories", ["municipality_code"], ["code"], ondelete="SET NULL")
+    op.create_foreign_key("fk_business_region_territory", "businesses", "territories", ["region_territory_code"], ["code"], ondelete="SET NULL")
 
     op.add_column("legal_documents", sa.Column("territory_level", sa.String(20), nullable=False, server_default="unknown"))
     op.add_column("legal_documents", sa.Column("territory_code", sa.String(32), nullable=True))
@@ -143,7 +145,9 @@ def downgrade():
     op.drop_column("legal_documents", "topics")
     op.drop_column("legal_documents", "territory_code")
     op.drop_column("legal_documents", "territory_level")
+    op.drop_constraint("fk_business_region_territory", "businesses", type_="foreignkey")
     op.drop_constraint("fk_business_municipality_territory", "businesses", type_="foreignkey")
+    op.drop_column("businesses", "region_territory_code")
     op.drop_column("businesses", "municipality_code")
     op.drop_column("businesses", "country_code")
     op.drop_index("ix_territories_parent_code", table_name="territories")
