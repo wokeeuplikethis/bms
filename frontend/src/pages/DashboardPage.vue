@@ -328,7 +328,7 @@ onMounted(() => {
           <div class="module-list">
             <div class="module-row"><span class="module-dot active"></span><span>Авторизация и профили бизнеса</span><span class="module-status ready">Работает</span></div>
             <div class="module-row"><span class="module-dot active"></span><span>Реестр источников и сбор публикаций</span><span class="module-status ready">Часть источников работает</span></div>
-            <div class="module-row"><span class="module-dot"></span><span>Официальные редакции НПА и проверка diff</span><span class="module-status">Импорт требует проверки</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>Официальные редакции 44-ФЗ и 223-ФЗ</span><span class="module-status ready">Загружены · diff требуют проверки</span></div>
             <div class="module-row"><span class="module-dot"></span><span>ЕИС: схема и подбор закупок</span><span class="module-status">Доступ ожидает регистрации</span></div>
             <div class="module-row"><span class="module-dot"></span><span>Поиск: PostgreSQL FTS + similarity + RRF</span><span class="module-status ready">Базовый поиск работает</span></div>
           </div>
