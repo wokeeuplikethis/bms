@@ -34,7 +34,7 @@ def upgrade():
             'www.nalog.gov.ru',
             'federal',
             'RU',
-            TRUE,
+            FALSE,
             180
         )
         ON CONFLICT (slug) DO NOTHING
