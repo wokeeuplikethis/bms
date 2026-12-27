@@ -8,6 +8,8 @@ class BusinessCreate(BaseModel):
     legal_form: LegalForm
     display_name: str = Field(min_length=2, max_length=250)
     region_code: str | None = Field(default=None, max_length=16)
+    region_territory_code: str | None = Field(default=None, max_length=32)
+    municipality_code: str | None = Field(default=None, max_length=32)
     municipality: str | None = Field(default=None, max_length=160)
     tax_regime: str | None = Field(default=None, max_length=64)
     has_employees: bool | None = None
@@ -25,6 +27,9 @@ class BusinessResponse(BaseModel):
     legal_form: LegalForm
     display_name: str
     region_code: str | None
+    region_territory_code: str | None
+    country_code: str
+    municipality_code: str | None
     municipality: str | None
     tax_regime: str | None
     has_employees: bool | None
