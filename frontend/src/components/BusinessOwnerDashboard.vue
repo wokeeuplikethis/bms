@@ -488,6 +488,12 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
   .owner-search .primary-button { width:100%; }
   .owner-source-status { align-items:flex-start; flex-direction:column; }
   .owner-procurement-facts { align-items:flex-start; flex-direction:column; }
+  /* Mobile dock is always expanded and visible; desktop collapse state must not hide it. */
+  .owner-dashboard.nav-collapsed { grid-template-columns:minmax(0,1fr); }
+  .owner-nav.collapsed { width:auto; min-width:0; }
+  .owner-nav.collapsed .owner-nav-label { display:block; }
+  .owner-nav.collapsed button:not(.owner-nav-toggle) { justify-content:center; padding:5px 3px; }
+  .owner-nav { display:flex!important; visibility:visible; opacity:1; transform:none; }
 }
 
 .owner-source-status{padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
