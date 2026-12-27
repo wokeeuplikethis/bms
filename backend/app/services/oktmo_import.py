@@ -176,11 +176,13 @@ def parse_oktmo_csv(payload: bytes) -> list[dict]:
 
 
 def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_PAGE) -> dict:
-    region_names = {}
-    for item in rows:
-        if item.get("region_name"):
-            region_names[item["region_code"]] = item["region_name"]
+    from sqlalchemy.dialects.postgresql import insert
 
+    region_names = {
+        item["region_code"]: item["region_name"]
+        for item in rows
+        if item.get("region_name")
+    }
     if len(rows) < MIN_MUNICIPALITIES:
         raise ValueError(f"Файл ОКТМО неполный: найдено только {len(rows)} муниципальных записей")
     if len(region_names) < MIN_REGIONS:
@@ -188,71 +190,98 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             f"Файл ОКТМО неполный: распознано только {len(region_names)} регионов; "
             "обновление не применено, действующий справочник сохранён"
         )
-    missing_region_names = sorted({item["region_code"] for item in rows} - set(region_names))
+    active_codes = {item["code"] for item in rows}
+    active_region_codes = set(region_names)
+    missing_region_names = sorted({item["region_code"] for item in rows} - active_region_codes)
     if missing_region_names:
         raise ValueError(
             "В файле ОКТМО отсутствуют названия для кодов регионов: "
             + ", ".join(missing_region_names[:10])
         )
 
-    active_codes = {item["code"] for item in rows}
-    active_region_codes = set(region_names)
-    regions_created = municipalities_created = updated = 0
+    existing_regions = db.query(func.count(Territory.code)).filter(
+        Territory.level == "region",
+        Territory.code.in_(active_region_codes),
+    ).scalar() or 0
+    existing_municipalities = db.query(func.count(Territory.code)).filter(
+        Territory.level == "municipality",
+        Territory.code.in_(active_codes),
+    ).scalar() or 0
 
-    for code, name in region_names.items():
-        region = db.get(Territory, code)
-        if region is None:
-            db.add(Territory(
-                code=code, name=name, level="region", parent_code="RU",
-                source_name="Росстат · ОКТМО", source_url=source_url, is_active=True,
-            ))
-            regions_created += 1
-        else:
-            if (region.name, region.level, region.parent_code, region.is_active) != (name, "region", "RU", True):
-                updated += 1
-            region.name = name
-            region.level = "region"
-            region.parent_code = "RU"
-            region.source_name = "Росстат · ОКТМО"
-            region.source_url = source_url
-            region.is_active = True
+    region_values = [
+        {
+            "code": code,
+            "name": name,
+            "level": "region",
+            "parent_code": "RU",
+            "source_name": "Росстат · ОКТМО",
+            "source_url": source_url,
+            "is_active": True,
+        }
+        for code, name in sorted(region_names.items())
+    ]
+    region_statement = insert(Territory).values(region_values)
+    db.execute(region_statement.on_conflict_do_update(
+        index_elements=[Territory.code],
+        set_={
+            "name": region_statement.excluded.name,
+            "level": "region",
+            "parent_code": "RU",
+            "source_name": "Росстат · ОКТМО",
+            "source_url": source_url,
+            "is_active": True,
+            "updated_at": func.now(),
+        },
+    ))
     db.flush()
 
-    for item in rows:
-        territory = db.get(Territory, item["code"])
-        if territory is None:
-            db.add(Territory(
-                code=item["code"], name=item["name"], level="municipality",
-                parent_code=item["region_code"], source_name="Росстат · ОКТМО",
-                source_url=source_url, is_active=True,
-            ))
-            municipalities_created += 1
-        else:
-            new_values = (item["name"], "municipality", item["region_code"], True)
-            old_values = (territory.name, territory.level, territory.parent_code, territory.is_active)
-            if old_values != new_values:
-                updated += 1
-            territory.name = item["name"]
-            territory.level = "municipality"
-            territory.parent_code = item["region_code"]
-            territory.source_name = "Росстат · ОКТМО"
-            territory.source_url = source_url
-            territory.is_active = True
+    municipality_values = [
+        {
+            "code": item["code"],
+            "name": item["name"],
+            "level": "municipality",
+            "parent_code": item["region_code"],
+            "source_name": "Росстат · ОКТМО",
+            "source_url": source_url,
+            "is_active": True,
+        }
+        for item in rows
+    ]
+    # Keep batches below PostgreSQL's bind-parameter limit.
+    for offset in range(0, len(municipality_values), 1000):
+        batch = municipality_values[offset:offset + 1000]
+        statement = insert(Territory).values(batch)
+        db.execute(statement.on_conflict_do_update(
+            index_elements=[Territory.code],
+            set_={
+                "name": statement.excluded.name,
+                "level": "municipality",
+                "parent_code": statement.excluded.parent_code,
+                "source_name": "Росстат · ОКТМО",
+                "source_url": source_url,
+                "is_active": True,
+                "updated_at": func.now(),
+            },
+        ))
 
     # Deactivate entries removed from a validated full snapshot; never delete
     # them, because business profiles and historical documents may reference them.
-    stale_regions = db.query(Territory).filter(
-        Territory.level == "region", Territory.is_active.is_(True),
-    ).all()
-    for region in stale_regions:
-        if region.code not in active_region_codes:
-            region.is_active = False
-    stale_municipalities = db.query(Territory).filter(
-        Territory.level == "municipality", Territory.is_active.is_(True),
-    ).all()
-    for territory in stale_municipalities:
-        if territory.code not in active_codes:
-            territory.is_active = False
+    db.query(Territory).filter(
+        Territory.level == "region",
+        Territory.is_active.is_(True),
+        Territory.code.notin_(active_region_codes),
+    ).update(
+        {"is_active": False, "updated_at": func.now()},
+        synchronize_session=False,
+    )
+    db.query(Territory).filter(
+        Territory.level == "municipality",
+        Territory.is_active.is_(True),
+        Territory.code.notin_(active_codes),
+    ).update(
+        {"is_active": False, "updated_at": func.now()},
+        synchronize_session=False,
+    )
 
     db.flush()
     counts = {
@@ -266,9 +295,9 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
 
     db.commit()
     return {
-        "regions_created": regions_created,
-        "municipalities_created": municipalities_created,
-        "updated": updated,
+        "regions_created": max(0, len(region_names) - int(existing_regions)),
+        "municipalities_created": max(0, len(active_codes) - int(existing_municipalities)),
+        "updated": int(existing_regions) + int(existing_municipalities),
         "total_regions": counts.get("region", 0),
         "total_municipalities": counts.get("municipality", 0),
         "source_url": source_url,
@@ -276,7 +305,6 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             "\n".join(f"{row['code']}:{row['name']}" for row in sorted(rows, key=lambda x: x["code"])).encode("utf-8")
         ).hexdigest(),
     }
-
 
 
 def import_bundled_territory_catalog(db: Session) -> dict:
