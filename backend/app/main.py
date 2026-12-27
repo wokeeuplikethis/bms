@@ -1,3 +1,5 @@
+import logging
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -6,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import auth, businesses, okved
+from app.services.okved_import import import_okved_catalog
 from app.core.config import settings
 
 app = FastAPI(title="BMS API", version="0.1.0", description="Business Monitoring System API")
@@ -19,6 +22,14 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(okved.router, prefix="/api/v1")
+
+@app.on_event("startup")
+def import_official_okved_catalog_when_requested():
+    if os.getenv("BMS_IMPORT_OKVED_ON_STARTUP", "").lower() == "true":
+        try:
+            import_okved_catalog()
+        except Exception:
+            logging.getLogger(__name__).exception("ОКВЭД sync failed; API startup continues")
 
 
 @app.get("/health", tags=["system"])
