@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, type Business, type BusinessPayload, type User } from "../services/api";
 import OkvedEditor from "../components/OkvedEditor.vue";
+import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -130,6 +131,8 @@ onMounted(() => {
         </div>
         <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
       </div>
+
+      <div v-if="user?.role === \"admin\"" class="section-block"><OkvedCatalogImport /></div>
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
