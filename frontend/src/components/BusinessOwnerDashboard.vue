@@ -67,7 +67,7 @@ const topics = [
       <div class="owner-section-heading">
         <div>
           <p class="eyebrow">ПРИОРИТЕТЫ МОНИТОРИНГА</p>
-          <h2>Какие направления отслеживаем</h2>
+          <h2>Приоритетные направления для вашего бизнеса</h2>
         </div>
       </div>
       <div class="owner-topic-grid">
