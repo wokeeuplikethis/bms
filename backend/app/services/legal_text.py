@@ -77,6 +77,15 @@ def split_legal_text(text: str) -> list[dict]:
                 "content": content,
                 "ordinal": len(chunks),
             })
+    # Official consolidated pages may repeat article/part headings (for example,
+    # when an appendix or editorial note is embedded in the same body). Preserve
+    # every fragment while making the structural key deterministic and unique.
+    occurrences: dict[str, int] = {}
+    for item in chunks:
+        base_path = item["section_path"]
+        occurrences[base_path] = occurrences.get(base_path, 0) + 1
+        if occurrences[base_path] > 1:
+            item["section_path"] = f"{base_path}:occurrence:{occurrences[base_path]}"
     return chunks
 
 
