@@ -1,5 +1,4 @@
 import logging
-import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -8,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import auth, businesses, okved
-from app.services.okved_import import import_okved_catalog
+from app.services.okved_import import import_bundled_catalog
 from app.core.config import settings
 
 app = FastAPI(title="BMS API", version="0.1.0", description="Business Monitoring System API")
@@ -23,13 +22,14 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(okved.router, prefix="/api/v1")
 
+
 @app.on_event("startup")
-def import_official_okved_catalog_when_requested():
-    if os.getenv("BMS_IMPORT_OKVED_ON_STARTUP", "").lower() == "true":
-        try:
-            import_okved_catalog()
-        except Exception:
-            logging.getLogger(__name__).exception("ОКВЭД sync failed; API startup continues")
+def apply_bundled_okved_catalog():
+    try:
+        import_bundled_catalog()
+    except Exception:
+        # Keep the application available; the previous database catalog remains intact.
+        logging.getLogger(__name__).exception("ОКВЭД catalog update failed; existing catalog is preserved")
 
 
 @app.get("/health", tags=["system"])
@@ -37,8 +37,6 @@ def health():
     return {"status": "ok", "service": "bms-api"}
 
 
-# In the Render single-origin deployment, FastAPI serves the built Vue app as well.
-# Local Docker Compose keeps the frontend in its own container, so this is optional.
 frontend_dist = Path(__file__).resolve().parents[1] / "frontend_dist"
 if frontend_dist.is_dir():
     assets_dir = frontend_dist / "assets"
