@@ -45,6 +45,11 @@ const profileError = ref("");
 const profileSaved = ref(false);
 
 const searchQuery = ref("");
+const searchLaw = ref<"all" | "44_fz" | "223_fz">("all");
+const searchStatus = ref<"in_force" | "future" | "expired" | "all">("in_force");
+const searchArticle = ref("");
+const searchValidFrom = ref("");
+const searchValidTo = ref("");
 const searchResults = ref<LegalChunkSearchResult[]>([]);
 const searchLoading = ref(false);
 const searchError = ref("");
@@ -200,7 +205,7 @@ async function runSearch() {
   searchError.value = "";
   searched.value = true;
   try {
-    searchResults.value = await api.searchLegalText(props.business.id, searchQuery.value.trim());
+    searchResults.value = await api.searchLegalText(props.business.id, searchQuery.value.trim(), { law: searchLaw.value, status: searchStatus.value, article: searchArticle.value.trim(), valid_from: searchValidFrom.value, valid_to: searchValidTo.value });
   } catch (error) {
     searchError.value = error instanceof Error ? error.message : "Не удалось выполнить поиск";
   } finally {
@@ -391,8 +396,17 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
         </div>
       </div>
       <form class="panel owner-search" @submit.prevent="runSearch">
-        <input v-model="searchQuery" maxlength="300" placeholder="Например: обеспечение заявки на участие" />
-        <button class="primary-button" :disabled="searchLoading">{{ searchLoading ? "Ищем…" : "Найти" }}</button>
+        <div class="owner-search-main">
+          <input v-model="searchQuery" maxlength="300" placeholder="Например: обеспечение заявки на участие" />
+          <button class="primary-button" :disabled="searchLoading">{{ searchLoading ? "Ищем…" : "Найти" }}</button>
+        </div>
+        <div class="owner-search-filters">
+          <label>Закон<select v-model="searchLaw"><option value="all">Все законы</option><option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option></select></label>
+          <label>Статус редакции<select v-model="searchStatus"><option value="in_force">Действующие</option><option value="future">Будущие</option><option value="expired">Утратившие силу</option><option value="all">Все</option></select></label>
+          <label>Статья<input v-model="searchArticle" maxlength="40" placeholder="Например, 31" /></label>
+          <label>Действует с<input v-model="searchValidFrom" type="date" /></label>
+          <label>Действует по<input v-model="searchValidTo" type="date" /></label>
+        </div>
       </form>
       <p v-if="searchError" class="error">{{ searchError }}</p>
       <div v-if="searched && !searchLoading && !searchError && !searchResults.length" class="panel owner-empty">
@@ -516,8 +530,12 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-relevance strong { color:var(--text); }
 .owner-document-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:12px; color:var(--muted); font-size:10px; }
 .owner-feed-error { color:#e88a8a; }
-.owner-search { display:flex; gap:9px; padding:12px; }
-.owner-search input { flex:1; min-width:0; }
+.owner-search { display:grid; gap:11px; padding:12px; }
+.owner-search-main { display:flex; gap:9px; }
+.owner-search-main input { flex:1; min-width:0; }
+.owner-search-filters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; }
+.owner-search-filters label { display:grid; gap:5px; font-size:10px; color:var(--muted); }
+.owner-search-filters input,.owner-search-filters select { width:100%; min-width:0; box-sizing:border-box; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); padding:8px 9px; font:inherit; font-size:11px; }
 .owner-inline-action { margin-top:12px; }
 .owner-digest-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .owner-stat { padding:17px; display:grid; gap:7px; }
