@@ -245,7 +245,7 @@ def sync_source(db: Session, source: LawSource) -> dict:
             }
 
         feed_url = _safe_feed_url(source)
-        with httpx.Client(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", "Cache-Control": "no-cache", "Accept-Language": "ru-RU,ru;q=0.9", "Referer": "https://www.nalog.gov.ru/rn77/"}) as client:
+        with httpx.Client(timeout=httpx.Timeout(20.0), follow_redirects=False, headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", "Cache-Control": "no-cache", "Accept-Language": "ru-RU,ru;q=0.9", "Referer": (source.website_url or feed_url)}) as client:
             response = client.get(feed_url)
             response.raise_for_status()
             if len(response.content) > MAX_FEED_BYTES:
