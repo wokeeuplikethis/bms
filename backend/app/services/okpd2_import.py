@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import re
+from openpyxl import load_workbook
 from datetime import date
 
 from sqlalchemy import func
@@ -66,6 +67,7 @@ def import_okpd2_rows(
     source_version: str | None = None,
     source_updated: date | None = None,
     source_url: str = SOURCE_URL,
+    full_snapshot: bool = True,
 ) -> int:
     if not rows:
         raise ValueError("Каталог ОКПД2 пуст")
@@ -102,9 +104,10 @@ def import_okpd2_rows(
                 },
             ))
 
-        db.query(Okpd2Code).filter(Okpd2Code.code.notin_(codes)).update(
-            {Okpd2Code.is_active: False}, synchronize_session=False
-        )
+        if full_snapshot:
+            db.query(Okpd2Code).filter(Okpd2Code.code.notin_(codes)).update(
+                {Okpd2Code.is_active: False}, synchronize_session=False
+            )
         meta = db.get(Okpd2CatalogMeta, 1)
         if meta is None:
             meta = Okpd2CatalogMeta(
@@ -125,6 +128,52 @@ def import_okpd2_rows(
     except Exception:
         db.rollback()
         raise
+
+
+
+def parse_okpd2_xlsx(raw: bytes) -> list[tuple[str, str]]:
+    if not raw or len(raw) > 10 * 1024 * 1024:
+        raise ValueError("XLSX-файл пуст или превышает 10 МБ")
+    try:
+        workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception as exc:
+        raise ValueError("Не удалось открыть XLSX-файл справочника ОКПД2") from exc
+    parsed: dict[str, str] = {}
+    try:
+        for sheet in workbook.worksheets:
+            for row in sheet.iter_rows(values_only=True):
+                values = [str(value).strip() if value is not None else "" for value in row]
+                code_index = next((i for i, value in enumerate(values) if CODE_RE.fullmatch(value)), None)
+                if code_index is None:
+                    continue
+                code = values[code_index]
+                name = next(
+                    (value for value in values[code_index + 1:] if value and not CODE_RE.fullmatch(value)),
+                    "",
+                )
+                if name:
+                    parsed[code] = name[:1000]
+    finally:
+        workbook.close()
+    if not parsed:
+        raise ValueError("В XLSX не найдены пары «код — наименование» ОКПД2")
+    return sorted(parsed.items())
+
+
+def import_okpd2_xlsx_supplement(db: Session, raw: bytes) -> int:
+    rows = parse_okpd2_xlsx(raw)
+    if len(rows) < 100:
+        raise ValueError(f"В XLSX найдено слишком мало позиций для справочника: {len(rows)}")
+    digest = hashlib.sha256(raw).hexdigest()
+    return import_okpd2_rows(
+        db,
+        rows,
+        content_sha256=digest,
+        source_version="ТЗВ-2026 · дополнительный справочник",
+        source_updated=None,
+        source_url="https://business.rosstat.gov.ru/tzv/tools/",
+        full_snapshot=False,
+    )
 
 
 def import_okpd2_csv(db: Session, raw: bytes, *, source_version: str | None = None) -> int:
