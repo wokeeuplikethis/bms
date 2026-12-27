@@ -506,6 +506,7 @@ def list_legal_changes_for_review(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     verified: bool | None = Query(default=None),
+    review_status: Literal["unreviewed", "confirmed", "rejected"] | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -522,10 +523,12 @@ def list_legal_changes_for_review(
     ).filter(
         LegalDocument.document_type == "normative_base_text",
     )
-    if verified is not None:
+    if review_status is not None:
+        query = query.filter(LegalChange.review_status == review_status)
+    elif verified is not None:
         query = query.filter(LegalChange.is_verified.is_(verified))
     rows = query.order_by(
-        LegalChange.is_verified.asc(),
+        LegalChange.review_status.asc(),
         LegalChange.detected_at.desc(),
     ).offset(offset).limit(limit).all()
     return [{
