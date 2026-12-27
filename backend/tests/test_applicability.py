@@ -253,3 +253,50 @@ def test_matched_traits_include_only_okved_codes_matching_the_rule_prefix():
     )
     assert result["status"] == "relevant"
     assert {"field": "ОКВЭД", "values": ["10.51"]} in result["matched_traits"]
+
+
+
+def test_unrelated_document_does_not_inherit_missing_profile_fields():
+    tax_rule = rule(
+        conditions={"tax_regimes": ["USN"]},
+        include_terms=["налог", "налогообложен"],
+    )
+    result = evaluate_document_applicability(
+        business(tax_regime=None),
+        document(title="Новые правила дорожного движения", summary="Требования к дорожной инфраструктуре."),
+        [tax_rule],
+    )
+    assert result["status"] == "not_relevant"
+    assert result["missing_fields"] == []
+
+
+def test_relevant_document_with_missing_required_profile_field_needs_clarification():
+    tax_rule = rule(
+        conditions={"tax_regimes": ["USN"]},
+        include_terms=["налог", "налогообложен"],
+    )
+    result = evaluate_document_applicability(
+        business(tax_regime=None),
+        document(title="Изменения в налогообложении организаций"),
+        [tax_rule],
+    )
+    assert result["status"] == "insufficient_data"
+    assert "налоговый режим" in result["missing_fields"]
+
+
+def test_sector_rule_matches_by_okved_prefix_and_document_topic():
+    sector_rule = rule(
+        slug="sector-construction",
+        topic="строительство и эксплуатация объектов",
+        conditions={"okved_prefixes": ["41", "42", "43"]},
+        include_terms=["строительств", "градостроительн"],
+        explanation="Правило для строительной деятельности.",
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения в требованиях к строительству"),
+        [sector_rule],
+        okved_codes=["41.20", "62.01"],
+    )
+    assert result["status"] == "relevant"
+    assert {"field": "ОКВЭД", "values": ["41.20"]} in result["matched_traits"]
