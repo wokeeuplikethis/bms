@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.models.business import Business, BusinessOkved, OkvedCode
 from app.models.identity import User
 from app.schemas.business import BusinessOkvedItem, BusinessOkvedUpdate, OkvedSearchResult
+from app.services.okved_import import import_okved_rows, parse_okved_csv
 
 router = APIRouter(tags=["OKVED"])
 
