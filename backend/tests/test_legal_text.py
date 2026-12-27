@@ -42,3 +42,18 @@ def test_diff_legal_sections_detects_added_removed_and_amended_parts():
     assert by_type["repealed"]["section_path"] == "article:1:part:2"
     assert by_type["amended"]["before_text"] == "Старый текст"
     assert by_type["amended"]["after_text"] == "Новый текст"
+
+
+
+def test_split_preserves_repeated_article_part_paths_without_unique_key_collision():
+    text = """Статья 31. Испытание
+1. Первый пункт.
+11. Первый подпункт.
+Статья 31. Испытание повторно
+1. Второй пункт.
+11. Второй подпункт."""
+    chunks = split_legal_text(text)
+    paths = [item["section_path"] for item in chunks]
+    assert len(paths) == len(set(paths))
+    assert "article:31:part:11" in paths
+    assert "article:31:part:11:occurrence:2" in paths
