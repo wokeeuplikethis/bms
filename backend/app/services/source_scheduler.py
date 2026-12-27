@@ -45,7 +45,7 @@ def run_due_sources() -> None:
         logger.info("Legislation source polling started")
         sources = db.query(LawSource).filter(
             LawSource.is_enabled.is_(True),
-            LawSource.access_mode.in_(["rss", "html"]),
+            LawSource.access_mode.in_(["rss", "html", "pravo_consolidated"]),
         ).all()
         for source in sources:
             now = datetime.now(timezone.utc)
