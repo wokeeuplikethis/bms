@@ -252,7 +252,7 @@ watch(() => props.business.id, loadWorkspace);
           <h3>{{ item.article_number ? `Статья ${item.article_number}` : "Фрагмент нормативного акта" }}<template v-if="item.part_number"> · часть {{ item.part_number }}</template><template v-if="item.heading"> — {{ item.heading }}</template></h3>
           <p class="owner-document-summary">{{ item.content }}</p>
           <div class="owner-document-footer">
-            <span>Редакция: {{ item.version_label || "официальная" }}<template v-if="item.effective_from"> · действует с {{ formatDate(item.effective_from) }}</template></span>
+            <span>Редакция: {{ item.version_label || "официальная" }}<template v-if="item.effective_from"> · действует с {{ formatDate(item.effective_from) }}</template><template v-if="item.effective_to"> по {{ formatDate(item.effective_to) }}</template></span>
             <a :href="item.source_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
           </div>
         </article>
