@@ -12,6 +12,7 @@ from app.models.business import Business, BusinessOkved, OkvedCode
 from app.models.identity import User
 from app.schemas.business import BusinessOkvedItem, BusinessOkvedUpdate, OkvedSearchResult
 from app.services.okved_import import catalog_metadata, import_okved_rows, parse_okved_csv
+from app.services.applicability import recalculate_applicability
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +160,7 @@ def replace_business_okved(
         if persisted_codes != set(requested_codes) or len(persisted) != len(requested_codes):
             raise RuntimeError("The persisted OKVED set does not match the requested set")
 
+        recalculate_applicability(db, business_ids=[business_id])
         db.commit()
 
         # Read back after commit; the API must never report success for an
