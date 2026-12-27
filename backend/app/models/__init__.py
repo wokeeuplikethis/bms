@@ -10,8 +10,9 @@ from app.models.audit import AdminAuditEvent
 from app.models.territory import Territory
 from app.models.applicability import ApplicabilityRule, ApplicabilityResult
 from app.models.signals import Signal, BusinessDeadline, SignalScoringConfig
+from app.models.user_tokens import UserInvitation, PasswordResetToken
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent", "Territory", "ApplicabilityRule", "ApplicabilityResult", "Signal", "BusinessDeadline", "SignalScoringConfig",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent", "Territory", "ApplicabilityRule", "ApplicabilityResult", "Signal", "BusinessDeadline", "SignalScoringConfig", "UserInvitation", "PasswordResetToken",
 ]
