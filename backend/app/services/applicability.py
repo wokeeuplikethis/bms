@@ -84,7 +84,7 @@ def evaluate_document_applicability(
     profile = {
         "legal_form": getattr(business, "legal_form", None),
         "country_code": getattr(business, "country_code", "RU"),
-        "region_code": getattr(business, "region_code", None),
+        "region_code": getattr(business, "region_territory_code", None),
         "municipality_code": getattr(business, "municipality_code", None),
         "tax_regime": getattr(business, "tax_regime", None),
         "has_employees": getattr(business, "has_employees", None),
