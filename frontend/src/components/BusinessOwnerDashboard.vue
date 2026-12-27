@@ -72,6 +72,7 @@ const topics = [
         <div>
           <p class="eyebrow">ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
           <h2>Что изменилось для вашего бизнеса</h2>
+          <p class="owner-coverage-note">Покрытие пока частичное: подключены отраслевые публикации ВетИС. Официальные НПА, закупочное законодательство, маркировка и налоговые источники ещё подключаются.</p>
         </div>
         <span class="owner-count">{{ feedItems.length ? `${feedItems.length} подходящих публикаций` : "Персональная выдача" }}</span>
       </div>
@@ -137,6 +138,7 @@ const topics = [
 .owner-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
 .owner-section-heading .eyebrow { margin:0 0 5px; }
 .owner-section-heading h2 { margin:0; font-size:19px; letter-spacing:-.025em; }
+.owner-coverage-note { margin:7px 0 0; max-width:760px; color:var(--muted); font-size:11px; line-height:1.5; }
 .owner-count { color:var(--muted); font-size:11px; white-space:nowrap; }
 .owner-empty { padding:24px; display:flex; align-items:flex-start; gap:16px; }
 .owner-empty-icon { width:38px; height:38px; flex:0 0 auto; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; color:var(--muted); font-size:22px; }
