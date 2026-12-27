@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.services.applicability import evaluate_document_applicability
+from app.services.applicability import classify_document_topics, evaluate_document_applicability
 
 
 def business(**overrides):
@@ -300,3 +300,40 @@ def test_sector_rule_matches_by_okved_prefix_and_document_topic():
     )
     assert result["status"] == "relevant"
     assert {"field": "ОКВЭД", "values": ["41.20"]} in result["matched_traits"]
+
+
+
+def test_document_topics_are_classified_from_curated_rule_terms():
+    rules = [
+        rule(
+            slug="veterinary",
+            topic="ветеринарный контроль",
+            include_terms=["ветеринар", "меркур"],
+        ),
+        rule(
+            slug="dairy",
+            topic="молочная продукция",
+            include_terms=["молочн"],
+        ),
+    ]
+    topics = classify_document_topics(
+        "Обновление компонента «Меркурий»",
+        "Россельхознадзор информирует о ветеринарном контроле оборота молочной продукции.",
+        rules,
+    )
+    assert topics == ["ветеринарный контроль", "молочная продукция"]
+
+
+def test_document_topic_classifier_respects_rule_exclusions():
+    veterinary_rule = rule(
+        slug="veterinary",
+        topic="ветеринарный контроль",
+        include_terms=["ветеринар", "меркур"],
+        exclude_terms=["веста"],
+    )
+    topics = classify_document_topics(
+        "Обновление компонента «Меркурий»",
+        "Публикация содержит упоминание ветеринарной лаборатории Веста.",
+        [veterinary_rule],
+    )
+    assert topics == []
