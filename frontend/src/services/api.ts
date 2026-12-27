@@ -20,6 +20,10 @@ export interface Business {
   region_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
 export interface OkvedItem { code: string; name: string; is_primary: boolean; }
+export interface OkvedCatalogStatus {
+  source: string; automatic_updates: boolean; version: string | null;
+  synced_at: string | null; source_updated?: string | null; records: number;
+}
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
@@ -43,6 +47,7 @@ export const api = {
   okved: (businessId:string) => request<OkvedItem[]>(`/businesses/${businessId}/okved`),
   searchOkved: (q:string) => request<Pick<OkvedItem,"code"|"name">[]>(`/okved/search?q=${encodeURIComponent(q)}`),
   saveOkved: (businessId:string,codes:string[]) => request<OkvedItem[]>(`/businesses/${businessId}/okved`,{method:"PUT",body:JSON.stringify({codes})}),
+  okvedCatalogStatus: () => request<OkvedCatalogStatus>("/okved/catalog-status"),
   uploadOkvedCatalog: async (file: File) => {
     const headers = new Headers({ "Content-Type": "text/csv" });
     if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
