@@ -207,8 +207,26 @@ def parse_oktmo_csv(payload: bytes) -> list[dict]:
             "region_code": region_code,
         }
 
+    # OKTMO uses the parent oblast's two-digit code for three autonomous
+    # okrugs. Keep those federal subjects distinct using their official
+    # second-level OKATO codes (11100, 71100, 71140).
+    region_names["11"] = "Архангельская область (без Ненецкого АО)"
+    region_names["71"] = "Тюменская область (без ХМАО и ЯНАО)"
+    region_names.update({
+        "11100": "Ненецкий автономный округ",
+        "71100": "Ханты-Мансийский автономный округ — Югра",
+        "71140": "Ямало-Ненецкий автономный округ",
+    })
+
     parsed = []
     for item in municipality_rows.values():
+        code = item["code"]
+        if code.startswith("118"):
+            item["region_code"] = "11100"
+        elif code.startswith("718"):
+            item["region_code"] = "71100"
+        elif code.startswith("719"):
+            item["region_code"] = "71140"
         item["region_name"] = region_names.get(item["region_code"], "")
         parsed.append(item)
     if not parsed:
