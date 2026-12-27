@@ -7,6 +7,7 @@ const actions=computed(()=>props.signals.filter(s=>s.status==="new"||s.status===
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Без установленного срока";}
 function verification(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Данные первоисточника":value==="rejected"?"Отклонено":"Требует проверки";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${b.urgency} × ${b.urgency_weight} + влияние ${b.impact} × ${b.impact_weight} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
 </script>
 <template>
 <section class="owner-section today-panel">
@@ -23,6 +24,7 @@ function statusLabel(value:BusinessSignal["status"]){return value==="in_progress
       <div class="today-explanation"><strong>Что произошло</strong><p>{{signal.what_happened}}</p></div>
       <div class="today-explanation"><strong>Почему это важно</strong><p>{{signal.why_relevant}}</p></div>
       <div class="today-action-next"><strong>Что сделать</strong><p>{{signal.recommended_action}}</p></div>
+      <details class="today-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p></details>
       <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
     </article>
   </div>
@@ -44,7 +46,7 @@ function statusLabel(value:BusinessSignal["status"]){return value==="in_progress
 .today-explanation strong,.today-action-next strong{font-size:11px}
 .today-explanation p,.today-action-next p{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--muted)}
 .today-action-next{padding:10px 12px;border-radius:9px;background:var(--surface-2)}
-.today-action a{font-size:12px;color:var(--text);text-decoration:none}
+.today-action a{font-size:12px;color:var(--text);text-decoration:none}.today-score-details{font-size:11px;color:var(--muted)}.today-score-details summary{cursor:pointer}.today-score-details p{margin:5px 0;line-height:1.5}
 .today-empty{padding:20px;display:grid;gap:8px}
 .today-empty p{margin:0;font-size:12px}
 @media(max-width:600px){.today-panel .owner-section-heading{flex-direction:column}.today-panel .owner-section-heading button{width:100%}}
