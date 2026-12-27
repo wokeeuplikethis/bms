@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PAGE_URL = "https://rosstat.gov.ru/opendata/7708234640-okvedva"
-BASE_URL = "https://rosstat.gov.ru/storage/mediabank/"
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "backend" / "data"
 CSV_PATH = DATA_DIR / "okved.csv"
@@ -20,7 +19,7 @@ FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-20180402T1704\.csv")
 CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
 # Bootstrap file supplied from the Rosstat dataset; it is used only if the page
 # does not expose a resource link. Newer versions discovered on the page win.
-BOOTSTRAP_FILE = "data-20261001T1110-structure-20180402T1704.csv"
+BOOTSTRAP_FILE = "data-20261201T0012-structure-20180402T1704.csv"
 
 
 def fetch(url: str) -> bytes:
@@ -91,7 +90,7 @@ def main() -> None:
             "На странице Росстата не обнаружена ссылка на CSV; "
             f"используется проверенный bootstrap-ресурс {filename}."
         )
-    raw = fetch(BASE_URL + filename)
+    raw = fetch(f"{PAGE_URL}/{filename}")
     rows = parse_rows(raw)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     normalized = io.StringIO(newline="")
