@@ -92,7 +92,7 @@ async function saveProcurementProfile() {
     profileError.value = "Опыт укажите целым числом от 0 до 80 лет.";
     return;
   }
-  const codes = [...new Set(okpd2Text.value.split(/[;,\\s]+/).map((code) => code.trim()).filter(Boolean))];
+  const codes = [...new Set(okpd2Text.value.split(/[;,\s]+/).map((code) => code.trim()).filter(Boolean))];
   if (codes.some((code) => code.length > 24)) {
     profileError.value = "Проверьте формат кодов ОКПД2.";
     return;
