@@ -104,3 +104,32 @@ def test_unrelated_central_bank_news_is_not_shown_to_dairy_business():
         "Санкт-Петербург",
     )
     assert result is None
+
+
+
+def test_dairy_feed_excludes_unrelated_vesta_laboratory_report():
+    from app.services.business_relevance import match_business_document
+
+    result = match_business_document(
+        "О ситуации с использованием компонента ВетИС «Веста» на конец ноября 2026 года",
+        "Общая динамика внесения результатов лабораторных исследований.",
+        ["10.51.3"],
+        "USN",
+        "Санкт-Петербург",
+    )
+    assert result is None
+
+
+def test_dairy_feed_marks_dairy_animal_documents_as_indirect():
+    from app.services.business_relevance import match_business_document
+
+    result = match_business_document(
+        "О переходе на обязательное внесение описи животных в справку о здоровье дойных животных",
+        "С 15 декабря 2026 года опись животных обязательна в компоненте Меркурий.",
+        ["10.51.3"],
+        "USN",
+        "Санкт-Петербург",
+    )
+    assert result is not None
+    assert result["relevance_level"] == "medium"
+    assert result["category"] == "Ветеринарные документы поставщиков"
