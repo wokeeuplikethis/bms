@@ -1,11 +1,12 @@
 import hashlib
 import ipaddress
+from html.parser import HTMLParser
 import re
 import socket
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 from uuid import UUID
 
 import httpx
@@ -15,7 +16,110 @@ from app.models.legislation import LawSource, LegalDocument, SourceSyncRun
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 MAX_FEED_BYTES = 3 * 1024 * 1024
+
 MAX_ITEMS = 250
+
+
+class _VetisListingParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.current_href = None
+        self.current_text = []
+        self.items = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            attrs_map = dict(attrs)
+            href = attrs_map.get("href", "")
+            if re.fullmatch(r"/vetrf/news/\\d+\\.html", href):
+                self.current_href = href
+                self.current_text = []
+
+    def handle_data(self, data):
+        if self.current_href:
+            value = data.strip()
+            if value:
+                self.current_text.append(value)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self.current_href:
+            title = re.sub(r"\\s+", " ", " ".join(self.current_text)).strip()
+            if title and title.lower() not in {"подробнее", "печать"}:
+                self.items.append((self.current_href, title))
+            self.current_href = None
+            self.current_text = []
+
+
+class _VetisArticleParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.capture = False
+        self.current = []
+        self.blocks = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in {"h1", "h2", "h3", "h4", "p", "li"}:
+            self.capture = True
+            self.current = []
+
+    def handle_data(self, data):
+        if self.capture:
+            value = data.strip()
+            if value:
+                self.current.append(value)
+
+    def handle_endtag(self, tag):
+        if tag.lower() in {"h1", "h2", "h3", "h4", "p", "li"} and self.capture:
+            value = re.sub(r"\\s+", " ", " ".join(self.current)).strip()
+            if value:
+                self.blocks.append(value)
+            self.capture = False
+            self.current = []
+
+
+def parse_vetis_listing(payload: str, base_url: str) -> list[dict]:
+    parser = _VetisListingParser()
+    parser.feed(payload)
+    items = []
+    seen = set()
+    for path, title in parser.items:
+        url = urljoin(base_url, path)
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname != "vetrf.ru" or url in seen:
+            continue
+        seen.add(url)
+        items.append({
+            "external_id": url,
+            "title": title[:1000],
+            "summary": None,
+            "url": url,
+            "published_at": None,
+            "raw_metadata": {"adapter": "vetrf-html"},
+        })
+    if not items:
+        raise ValueError("Страница новостей ВетИС не содержит распознанных публикаций")
+    return items[:MAX_ITEMS]
+
+
+def parse_vetis_article(payload: str) -> dict:
+    parser = _VetisArticleParser()
+    parser.feed(payload)
+    blocks = parser.blocks
+    title = next((item for item in blocks if len(item) > 20), "")
+    text = " ".join(blocks)
+    month_names = {
+        "января": 1, "февраля": 2, "марта": 3, "апреля": 4,
+        "мая": 5, "июня": 6, "июля": 7, "августа": 8,
+        "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
+    }
+    published_at = None
+    match = re.search(r"(\\d{1,2})\\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\\s+(\\d{4})", payload, re.IGNORECASE)
+    if match:
+        try:
+            published_at = datetime(int(match.group(3)), month_names[match.group(2).lower()], int(match.group(1)), tzinfo=timezone.utc)
+        except ValueError:
+            published_at = None
+    return {"title": title[:1000] or None, "summary": text[:5000] or None, "published_at": published_at}
 
 
 def _safe_feed_url(source: LawSource) -> str:
@@ -114,7 +218,31 @@ def sync_source(db: Session, source: LawSource) -> dict:
             response.raise_for_status()
             if len(response.content) > MAX_FEED_BYTES:
                 raise ValueError("RSS-лента превышает допустимый размер 3 МБ")
-            items = parse_feed(response.content)
+            if source.access_mode == "rss":
+                items = parse_feed(response.content)
+            elif source.access_mode == "html" and source.slug == "vetrf-news":
+                items = parse_vetis_listing(response.text, str(response.url))
+                enriched = []
+                for item in items[:12]:
+                    try:
+                        article_url = urlparse(item["url"])
+                        if article_url.scheme != "https" or article_url.hostname != source.allowed_host:
+                            continue
+                        article_response = client.get(item["url"])
+                        article_response.raise_for_status()
+                        detail = parse_vetis_article(article_response.text)
+                        if detail["title"]:
+                            item["title"] = detail["title"]
+                        item["summary"] = detail["summary"]
+                        item["published_at"] = detail["published_at"]
+                    except (httpx.HTTPError, ValueError):
+                        pass
+                    enriched.append(item)
+                items = enriched
+                if not items:
+                    raise ValueError("Не удалось получить публикации ВетИС")
+            else:
+                raise ValueError("Для источника не настроен поддерживаемый способ получения данных")
 
         created = updated = 0
         for item in items:
