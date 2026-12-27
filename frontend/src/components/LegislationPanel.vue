@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { api, type LawSource, type LegalDocument } from "../services/api";
+import { api, type LawSource, type LegalDocument, type Territory } from "../services/api";
 
 withDefaults(defineProps<{ canSync?: boolean }>(), { canSync: false });
 
@@ -11,6 +11,99 @@ const syncing = ref(false);
 const error = ref("");
 const syncMessage = ref("");
 const activePanel = ref<"sources" | "publications">("sources");
+const editingDocumentId = ref<string | null>(null);
+const territoryLevel = ref<"unknown" | "federal" | "region" | "municipality">("unknown");
+const territoryCode = ref<string | null>(null);
+const territoryName = ref("");
+const territoryQuery = ref("");
+const parentRegionCode = ref("");
+const territoryOptions = ref<Territory[]>([]);
+const regionOptions = ref<Territory[]>([]);
+const topicsText = ref("");
+const legalForms = ref<string[]>([]);
+const procurementLaw = ref<"44_fz" | "223_fz" | null>(null);
+const classificationSaving = ref(false);
+const classificationError = ref("");
+
+
+async function openClassification(document: LegalDocument) {
+  editingDocumentId.value = document.id;
+  territoryLevel.value = document.territory_level || "unknown";
+  territoryCode.value = document.territory_code;
+  territoryName.value = "";
+  territoryQuery.value = "";
+  parentRegionCode.value = "";
+  topicsText.value = (document.topics || []).join("\n");
+  legalForms.value = [...(document.legal_forms || [])];
+  procurementLaw.value = document.procurement_law || null;
+  classificationError.value = "";
+  territoryOptions.value = [];
+  try {
+    regionOptions.value = await api.territories("region");
+    if (document.territory_level === "municipality" && document.territory_code) {
+      const current = await api.territories("municipality", document.territory_code);
+      const selected = current.find(item => item.code === document.territory_code);
+      if (selected) {
+        territoryName.value = selected.name;
+        parentRegionCode.value = selected.parent_code || "";
+      }
+    } else if (document.territory_level === "region" && document.territory_code) {
+      const selected = regionOptions.value.find(item => item.code === document.territory_code);
+      territoryName.value = selected?.name || "";
+    }
+  } catch (e) {
+    classificationError.value = e instanceof Error ? e.message : "Не удалось загрузить справочник территорий";
+  }
+}
+async function searchClassificationTerritories() {
+  territoryCode.value = null;
+  territoryName.value = "";
+  const query = territoryQuery.value.trim();
+  if (query.length < 2) { territoryOptions.value = []; return; }
+  const level = territoryLevel.value === "region" ? "region" : "municipality";
+  if (level === "municipality" && !parentRegionCode.value) {
+    classificationError.value = "Сначала выберите регион для муниципального документа.";
+    territoryOptions.value = [];
+    return;
+  }
+  try {
+    territoryOptions.value = await api.territories(level, query, level === "municipality" ? parentRegionCode.value : undefined);
+    classificationError.value = "";
+  } catch (e) {
+    classificationError.value = e instanceof Error ? e.message : "Не удалось найти территорию";
+  }
+}
+function selectClassificationTerritory(item: Territory) {
+  territoryCode.value = item.code;
+  territoryName.value = item.name;
+  territoryQuery.value = item.name;
+  territoryOptions.value = [];
+  classificationError.value = "";
+}
+async function saveClassification() {
+  if (!editingDocumentId.value) return;
+  if ((territoryLevel.value === "region" || territoryLevel.value === "municipality") && !territoryCode.value) {
+    classificationError.value = "Выберите территорию из официального справочника.";
+    return;
+  }
+  classificationSaving.value = true;
+  classificationError.value = "";
+  try {
+    await api.updateDocumentApplicability(editingDocumentId.value, {
+      territory_level: territoryLevel.value,
+      territory_code: territoryLevel.value === "federal" ? "RU" : territoryLevel.value === "unknown" ? null : territoryCode.value,
+      topics: topicsText.value.split("\n").map(value => value.trim()).filter(Boolean),
+      legal_forms: legalForms.value,
+      procurement_law: procurementLaw.value,
+    });
+    editingDocumentId.value = null;
+    await load();
+  } catch (e) {
+    classificationError.value = e instanceof Error ? e.message : "Не удалось сохранить классификацию документа";
+  } finally {
+    classificationSaving.value = false;
+  }
+}
 
 async function load() {
   loading.value = true;
@@ -186,6 +279,41 @@ onMounted(load);
         <h3><a :href="document.document_url" target="_blank" rel="noopener noreferrer">{{ document.title }}</a></h3>
         <p v-if="document.summary" class="muted">{{ document.summary }}</p>
         <span class="document-class">{{ publicationLabel(document) }}</span>
+        <details v-if="canSync" class="document-classification">
+          <summary @click="openClassification(document)">Настроить применимость</summary>
+          <form v-if="editingDocumentId === document.id" class="classification-form" @submit.prevent="saveClassification">
+            <label>Территория действия
+              <select v-model="territoryLevel" @change="territoryCode=null;territoryName='';territoryQuery='';territoryOptions=[];parentRegionCode=''">
+                <option value="unknown">Требует уточнения</option>
+                <option value="federal">Федеральная</option>
+                <option value="region">Региональная</option>
+                <option value="municipality">Муниципальная</option>
+              </select>
+            </label>
+            <template v-if="territoryLevel === 'region' || territoryLevel === 'municipality'">
+              <label v-if="territoryLevel === 'municipality'">Регион
+                <select v-model="parentRegionCode" @change="territoryCode=null;territoryName='';territoryQuery='';territoryOptions=[]">
+                  <option value="">Выберите регион</option>
+                  <option v-for="region in regionOptions" :key="region.code" :value="region.code">{{ region.name }}</option>
+                </select>
+              </label>
+              <label>Найти территорию
+                <input v-model="territoryQuery" placeholder="Введите название" @input="searchClassificationTerritories" />
+              </label>
+              <div v-if="territoryName" class="field-hint">Выбрано: {{ territoryName }} · {{ territoryCode }}</div>
+              <div v-if="territoryOptions.length" class="classification-options">
+                <button v-for="item in territoryOptions" :key="item.code" type="button" @click="selectClassificationTerritory(item)">{{ item.name }} <small>{{ item.code }}</small></button>
+              </div>
+            </template>
+            <label>Темы · по одной в строке<textarea v-model="topicsText" rows="3" placeholder="например: закупки&#10;налоги"/></label>
+            <div class="classification-checks"><span>Организационные формы</span><label><input v-model="legalForms" type="checkbox" value="IP"/> ИП</label><label><input v-model="legalForms" type="checkbox" value="LEGAL_ENTITY"/> Юридическое лицо</label></div>
+            <label>Закон о закупках
+              <select v-model="procurementLaw"><option :value="null">Не относится / не указано</option><option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option></select>
+            </label>
+            <p v-if="classificationError" class="error">{{ classificationError }}</p>
+            <div class="classification-actions"><button type="button" class="text-button" @click="editingDocumentId=null">Отмена</button><button type="submit" class="secondary-button" :disabled="classificationSaving">{{ classificationSaving ? "Сохраняем…" : "Сохранить классификацию" }}</button></div>
+          </form>
+        </details>
       </article>
     </div>
     </div>
@@ -255,4 +383,17 @@ onMounted(load);
 }
 
 .source-controls{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:12px 0}.source-controls label{display:grid;gap:5px;font-size:10px;color:var(--muted)}.source-controls select{min-width:105px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:7px 9px;font:inherit;font-size:11px}
+
+.document-classification{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:12px}
+.document-classification summary{cursor:pointer;color:var(--text);font-weight:600}
+.classification-form{display:grid;gap:10px;margin-top:12px}
+.classification-form label{display:grid;gap:5px;color:var(--muted);font-size:11px}
+.classification-form input:not([type=checkbox]),.classification-form select,.classification-form textarea{width:100%;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:12px}
+.classification-form textarea{resize:vertical}
+.classification-options{display:grid;gap:4px;max-height:160px;overflow:auto}
+.classification-options button{display:flex;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);text-align:left;font-size:11px}
+.classification-options small{color:var(--muted)}
+.classification-checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.classification-checks label{display:flex;align-items:center;gap:5px}
+.classification-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 </style>
