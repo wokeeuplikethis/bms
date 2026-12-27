@@ -21,7 +21,7 @@ const territoryOptions = ref<Territory[]>([]);
 const regionOptions = ref<Territory[]>([]);
 const topicsText = ref("");
 const legalForms = ref<string[]>([]);
-const procurementLaw = ref<"44_fz" | "223_fz" | null>(null);
+const lawCode = ref<"44_fz" | "223_fz" | null>(null);
 const classificationSaving = ref(false);
 const classificationError = ref("");
 
@@ -35,7 +35,7 @@ async function openClassification(document: LegalDocument) {
   parentRegionCode.value = "";
   topicsText.value = (document.topics || []).join("\n");
   legalForms.value = [...(document.legal_forms || [])];
-  procurementLaw.value = document.procurement_law || null;
+  lawCode.value = document.law_code || document.procurement_law || null;
   classificationError.value = "";
   territoryOptions.value = [];
   try {
@@ -94,7 +94,8 @@ async function saveClassification() {
       territory_code: territoryLevel.value === "federal" ? "RU" : territoryLevel.value === "unknown" ? null : territoryCode.value,
       topics: topicsText.value.split("\n").map(value => value.trim()).filter(Boolean),
       legal_forms: legalForms.value,
-      procurement_law: procurementLaw.value,
+      procurement_law: lawCode.value,
+      law_code: lawCode.value,
     });
     editingDocumentId.value = null;
     await load();
@@ -307,8 +308,8 @@ onMounted(load);
             </template>
             <label>Темы · по одной в строке<textarea v-model="topicsText" rows="3" placeholder="например: закупки&#10;налоги"/></label>
             <div class="classification-checks"><span>Организационные формы</span><label><input v-model="legalForms" type="checkbox" value="IP"/> ИП</label><label><input v-model="legalForms" type="checkbox" value="LEGAL_ENTITY"/> Юридическое лицо</label></div>
-            <label>Закон о закупках
-              <select v-model="procurementLaw"><option :value="null">Не относится / не указано</option><option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option></select>
+            <label>Код закона
+              <select v-model="lawCode"><option :value="null">Не относится / не указано</option><option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option></select>
             </label>
             <p v-if="classificationError" class="error">{{ classificationError }}</p>
             <div class="classification-actions"><button type="button" class="text-button" @click="editingDocumentId=null">Отмена</button><button type="submit" class="secondary-button" :disabled="classificationSaving">{{ classificationSaving ? "Сохраняем…" : "Сохранить классификацию" }}</button></div>
