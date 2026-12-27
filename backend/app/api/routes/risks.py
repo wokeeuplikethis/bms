@@ -61,9 +61,9 @@ def get_business_risks(
         laws = {"44_fz", "223_fz"} if profile.procurement_law == "both" else {profile.procurement_law}
     legal_conditions = []
     if "44_fz" in laws:
-        legal_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
+        legal_conditions.append(LegalDocument.law_code == "44_fz")
     if "223_fz" in laws:
-        legal_conditions.append(LegalDocument.title.ilike("%223-ФЗ%"))
+        legal_conditions.append(LegalDocument.law_code == "223_fz")
 
     if legal_conditions:
         changes = db.query(
