@@ -146,14 +146,28 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
     }
 
 
+def _get_rosstat_resource(client: httpx.Client, url: str) -> httpx.Response:
+    current = url
+    for _ in range(4):
+        parsed = urlparse(current)
+        if parsed.scheme != "https" or parsed.hostname not in {"rosstat.gov.ru", "www.rosstat.gov.ru"}:
+            raise ValueError("Адрес ресурса ОКТМО не прошёл проверку домена")
+        response = client.get(current, follow_redirects=False)
+        if response.status_code in {301, 302, 303, 307, 308}:
+            location = response.headers.get("location")
+            if not location:
+                raise ValueError("Росстат вернул перенаправление без адреса")
+            current = urljoin(current, location)
+            continue
+        response.raise_for_status()
+        return response
+    raise ValueError("Слишком много перенаправлений при загрузке ОКТМО")
+
+
 def sync_territory_catalog(db: Session) -> dict:
     headers = {"User-Agent": USER_AGENT, "Accept": "text/html,text/csv;q=0.9,*/*;q=0.8"}
-    with httpx.Client(timeout=httpx.Timeout(45.0, connect=15.0), follow_redirects=True, trust_env=False, headers=headers) as client:
-        page = client.get(CATALOG_PAGE)
-        page.raise_for_status()
-        final = urlparse(str(page.url))
-        if final.scheme != "https" or final.hostname not in {"rosstat.gov.ru", "www.rosstat.gov.ru"}:
-            raise ValueError("Страница каталога ОКТМО перенаправила на недоверенный адрес")
+    with httpx.Client(timeout=httpx.Timeout(45.0, connect=15.0), follow_redirects=False, trust_env=False, headers=headers) as client:
+        page = _get_rosstat_resource(client, CATALOG_PAGE)
         match = re.search(r"""(?:href\s*=\s*["'])([^"']*data-[^"']+\.csv(?:\?[^"']*)?)""", page.text, re.IGNORECASE)
         if not match:
             raise ValueError("На странице Росстата не найдена ссылка на актуальный CSV ОКТМО")
@@ -161,8 +175,7 @@ def sync_territory_catalog(db: Session) -> dict:
         parsed = urlparse(data_url)
         if parsed.scheme != "https" or parsed.hostname not in {"rosstat.gov.ru", "www.rosstat.gov.ru"}:
             raise ValueError("Ссылка на CSV ОКТМО не прошла проверку домена")
-        response = client.get(data_url)
-        response.raise_for_status()
+        response = _get_rosstat_resource(client, data_url)
         if len(response.content) > MAX_CATALOG_BYTES:
             raise ValueError("CSV ОКТМО превышает допустимый размер 30 МБ")
         rows = parse_oktmo_csv(response.content)
