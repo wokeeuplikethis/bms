@@ -1,13 +1,17 @@
 import secrets
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_session, get_current_user, require_csrf
+
+from app.api.deps import effective_user, get_current_session, get_current_user, require_csrf
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     LOGIN_WINDOW_MINUTES, create_session, digest, hash_password, login_is_rate_limited,
     record_failed_login, verify_password,
 )
+from app.models.business import Business
 from app.models.identity import User, UserSession
 from app.schemas.auth import AuthResponse, LoginRequest, SetupRequest, UserResponse
 
@@ -18,6 +22,18 @@ def set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         key="bms_session", value=token, httponly=True, secure=settings.cookie_secure,
         samesite="lax", max_age=settings.session_ttl_hours * 3600, path="/",
+    )
+
+
+def user_payload(user, session: UserSession | None = None, admin: User | None = None) -> UserResponse:
+    impersonating = bool(session and session.impersonated_user_id and admin)
+    return UserResponse(
+        id=str(user.id),
+        email=user.email,
+        role="user" if impersonating else user.role,
+        is_impersonating=impersonating,
+        admin_email=admin.email if impersonating else None,
+        impersonated_business_id=str(session.impersonated_business_id) if impersonating and session.impersonated_business_id else None,
     )
 
 
@@ -33,7 +49,7 @@ def setup(payload: SetupRequest, response: Response, db: Session = Depends(get_d
     db.refresh(user)
     token, csrf = create_session(db, user)
     set_session_cookie(response, token)
-    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
+    return AuthResponse(user=user_payload(user), csrf_token=csrf)
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -55,12 +71,12 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
 
     token, csrf = create_session(db, user)
     set_session_cookie(response, token)
-    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
+    return AuthResponse(user=user_payload(user), csrf_token=csrf)
 
 
 @router.get("/me", response_model=UserResponse)
-def me(user: User = Depends(get_current_user)):
-    return UserResponse(id=str(user.id), email=user.email, role=user.role)
+def me(user=Depends(get_current_user)):
+    return user_payload(user)
 
 
 @router.get("/session", response_model=AuthResponse)
@@ -68,12 +84,66 @@ def restore_session(context: tuple[User, UserSession] = Depends(get_current_sess
     csrf = secrets.token_urlsafe(32)
     context[1].csrf_hash = digest(csrf)
     db.commit()
-    user = context[0]
-    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
+    user = effective_user(context, db)
+    return AuthResponse(
+        user=user_payload(user, context[1], context[0] if context[1].impersonated_user_id else None),
+        csrf_token=csrf,
+    )
+
+
+@router.post("/impersonate/{business_id}", response_model=AuthResponse)
+def start_impersonation(
+    business_id: UUID,
+    context: tuple[User, UserSession] = Depends(get_current_session),
+    _csrf_user=Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    admin, session = context
+    if admin.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    if session.impersonated_user_id:
+        raise HTTPException(status_code=409, detail="Сначала завершите текущий тестовый вход")
+    business = db.query(Business).filter(Business.id == business_id).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Профиль бизнеса не найден")
+    target = db.get(User, business.owner_user_id)
+    if not target or not target.is_active:
+        raise HTTPException(status_code=404, detail="Владелец профиля не найден или отключён")
+
+    csrf = secrets.token_urlsafe(32)
+    session.impersonated_user_id = target.id
+    session.impersonated_business_id = business.id
+    session.impersonation_started_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    session.csrf_hash = digest(csrf)
+    db.commit()
+    return AuthResponse(
+        user=user_payload(target, session, admin),
+        csrf_token=csrf,
+    )
+
+
+@router.post("/impersonate/stop", response_model=AuthResponse)
+def stop_impersonation(
+    context: tuple[User, UserSession] = Depends(get_current_session),
+    _csrf_user=Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    admin, session = context
+    if admin.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    if not session.impersonated_user_id:
+        raise HTTPException(status_code=409, detail="Тестовый вход не активен")
+    session.impersonated_user_id = None
+    session.impersonated_business_id = None
+    session.impersonation_started_at = None
+    csrf = secrets.token_urlsafe(32)
+    session.csrf_hash = digest(csrf)
+    db.commit()
+    return AuthResponse(user=user_payload(admin), csrf_token=csrf)
 
 
 @router.post("/logout", status_code=204)
-def logout(response: Response, context: tuple[User, UserSession] = Depends(get_current_session), user: User = Depends(require_csrf), db: Session = Depends(get_db)):
+def logout(response: Response, context: tuple[User, UserSession] = Depends(get_current_session), user=Depends(require_csrf), db: Session = Depends(get_db)):
     db.delete(context[1])
     db.commit()
     response.delete_cookie("bms_session", path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
