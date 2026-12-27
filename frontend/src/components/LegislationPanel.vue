@@ -55,8 +55,9 @@ function sourceState(source: LawSource) {
   return "Ожидает первой проверки";
 }
 function sourceStateClass(source: LawSource) {
+  if (source.last_error) return "failed";
   if (!source.is_enabled || !source.last_success_at) return "";
-  return source.last_error ? "failed" : "ok";
+  return "ok";
 }
 function intervalLabel(minutes: number) {
   if (minutes < 60) return `примерно раз в ${minutes} мин.`;
@@ -98,7 +99,7 @@ onMounted(load);
     <p v-if="error" class="error sync-feedback">{{ error }}</p>
 
     <div class="section-heading source-section-heading">
-      <h3>Подключённые источники</h3>
+      <h3>Реестр источников</h3>
       <span class="count">{{ sources.length }}</span>
     </div>
     <div v-if="loading" class="panel muted loading-state">Загрузка источников…</div>
@@ -127,7 +128,7 @@ onMounted(load);
     </div>
     <div v-if="!loading && !documents.length" class="panel empty-documents">
       <strong>Пока нет полученных публикаций</strong>
-      <p class="muted">ФНС настроена как RSS-источник, но последняя попытка BMS не смогла извлечь записи из ответа ленты. Портал правовой информации добавлен в список, однако автоматический сбор для него ещё не включён.</p>
+      <p class="muted">Пока нет сохранённых записей. Источник ФНС настроен для автоматической проверки; если в его карточке указана ошибка, сбор ещё не работает и её нужно устранить. Портал правовой информации зарегистрирован отдельно, но автоматический сбор для него пока не включён.</p>
     </div>
     <div v-else class="document-list">
       <article v-for="document in documents" :key="document.id" class="panel document-card">
