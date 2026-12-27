@@ -13,7 +13,7 @@ from app.models.applicability import ApplicabilityResult, ApplicabilityRule
 from app.models.identity import User
 from app.models.territory import Territory
 from app.services.audit import record_admin_audit
-from app.services.oktmo_import import import_bundled_territory_catalog
+from app.services.oktmo_import import sync_territory_catalog_from_github
 from app.services.applicability import recalculate_applicability
 
 router = APIRouter(prefix="/applicability", tags=["applicability"])
@@ -149,7 +149,7 @@ def territory_catalog_status(user: User = Depends(get_current_user), db: Session
         "counts": {level: count for level, count in rows},
         "last_updated_at": last_updated,
         "automatic_updates": True,
-        "update_schedule": "Ежедневно в 04:23 UTC",
+        "update_schedule": "Ежедневно в 05:00 UTC",
     }
 
 
@@ -161,13 +161,13 @@ def sync_territories(
 ):
     _require_admin(user)
     try:
-        result = import_bundled_territory_catalog(db)
+        result = sync_territory_catalog_from_github(db)
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=502, detail="Не удалось применить проверенную версию справочника ОКТМО") from exc
+        raise HTTPException(status_code=502, detail="Не удалось получить и применить проверенную версию территориального справочника") from exc
     record_admin_audit(db, user.id, "territories.synced", "territories", None, result)
     db.commit()
     return result
