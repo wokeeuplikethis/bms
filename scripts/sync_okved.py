@@ -18,6 +18,9 @@ CSV_PATH = DATA_DIR / "okved.csv"
 MANIFEST_PATH = DATA_DIR / "okved-source.json"
 FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-20180402T1704\.csv")
 CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
+# Bootstrap file supplied from the Rosstat dataset; it is used only if the page
+# does not expose a resource link. Newer versions discovered on the page win.
+BOOTSTRAP_FILE = "data-20261201T0012-structure-20180402T1704.csv"
 
 
 def fetch(url: str) -> bytes:
@@ -61,10 +64,10 @@ def parse_rows(raw: bytes) -> list[tuple[str, str]]:
 def main() -> None:
     page = fetch(PAGE_URL).decode("utf-8", errors="replace")
     matches = FILE_RE.findall(page)
-    if not matches:
-        raise RuntimeError("На официальной странице Росстата не найдена ссылка на CSV ОКВЭД2")
-    latest_stamp = max(matches)
+    candidates = matches + [FILE_RE.fullmatch(BOOTSTRAP_FILE).group(1)]
+    latest_stamp = max(candidates)
     filename = f"data-{latest_stamp}-structure-20180402T1704.csv"
+
     old_manifest = {}
     if MANIFEST_PATH.exists():
         try:
@@ -83,6 +86,11 @@ def main() -> None:
         print(f"Каталог актуален: {filename}; изменений нет.")
         return
 
+    if not matches:
+        print(
+            "На странице Росстата не обнаружена ссылка на CSV; "
+            f"используется проверенный bootstrap-ресурс {filename}."
+        )
     raw = fetch(BASE_URL + filename)
     rows = parse_rows(raw)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
