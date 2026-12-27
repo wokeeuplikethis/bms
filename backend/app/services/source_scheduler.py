@@ -31,7 +31,7 @@ def run_due_sources() -> None:
         now = datetime.now(timezone.utc)
         sources = db.query(LawSource).filter(
             LawSource.is_enabled.is_(True),
-            LawSource.access_mode == "rss",
+            LawSource.access_mode.in_(["rss", "html"]),
         ).all()
         for source in sources:
             due = source.last_checked_at is None or (
