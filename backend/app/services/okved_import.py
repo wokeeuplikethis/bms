@@ -13,7 +13,7 @@ from app.core.database import SessionLocal
 from app.models.business import BusinessOkved, OkvedCode
 
 logger = logging.getLogger(__name__)
-CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
+CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CATALOG_PATH = DATA_DIR / "okved.csv"
 MANIFEST_PATH = DATA_DIR / "okved-source.json"
@@ -31,7 +31,7 @@ def _decode(raw: bytes) -> str:
 def parse_okved_csv(raw: bytes) -> list[tuple[str, str]]:
     content = _decode(raw)
     try:
-        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\\t")
+        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\t")
     except csv.Error:
         dialect = csv.excel
     parsed: dict[str, str] = {}
