@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
 import Okpd2Editor from "./Okpd2Editor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed, type RiskFeed, type RiskItem } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
 const emit = defineEmits<{ edit: [] }>();
@@ -52,6 +52,9 @@ const searched = ref(false);
 const procurementFeed = ref<ProcurementFeed | null>(null);
 const procurementLoading = ref(false);
 const procurementError = ref("");
+const riskFeed = ref<RiskFeed | null>(null);
+const riskLoading = ref(false);
+const riskError = ref("");
 const weeklyFeedItems = computed(() => {
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   return feedItems.value.filter((item) => new Date(item.published_at || item.first_seen_at).getTime() >= cutoff);
@@ -149,6 +152,22 @@ async function loadProcurementNotices() {
   }
 }
 
+async function loadRisks() {
+  riskLoading.value = true;
+  riskError.value = "";
+  try {
+    riskFeed.value = await api.businessRisks(props.business.id);
+  } catch (error) {
+    riskError.value = error instanceof Error ? error.message : "Не удалось рассчитать риски";
+  } finally {
+    riskLoading.value = false;
+  }
+}
+
+function riskSeverityLabel(severity: RiskItem["severity"]) {
+  return severity === "critical" ? "Срочно" : severity === "high" ? "Высокий" : severity === "medium" ? "Средний" : severity === "low" ? "Низкий" : "Информация";
+}
+
 async function runSearch() {
   if (searchQuery.value.trim().length < 2) {
     searchError.value = "Введите минимум два символа.";
@@ -184,7 +203,7 @@ async function loadWorkspace() {
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
-watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); });
+watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks") loadRisks(); });
 </script>
 
 <template>
@@ -304,8 +323,40 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     </section>
 
     <section v-else-if="activeSection === 'risks'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">КОНТРОЛЬ ТРЕБОВАНИЙ</p><h2>Ваши риски</h2></div></div>
-      <div class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="risks" :size="20" /></div><div><h3>Для оценки рисков нужны данные о закупках</h3><p>Связка «изменение законодательства → конкретная закупка → действие» появится после подключения ЕИС и механизма версионирования нормативных актов. Сейчас система не может достоверно оценить влияние изменений на ваши заявки или контракты.</p></div></div>
+      <div class="owner-section-heading">
+        <div><p class="eyebrow">КОНТРОЛЬ ТРЕБОВАНИЙ</p><h2>Ваши риски</h2><p class="owner-coverage-note">Сигналы рассчитываются по профилю, доступности ЕИС, срокам закупок и статусу проверки изменений законодательства.</p></div>
+        <button class="secondary-button" :disabled="riskLoading" @click="loadRisks"><BmsIcon name="refresh-cw" :size="15" /> {{ riskLoading ? "Проверяем…" : "Обновить" }}</button>
+      </div>
+      <p v-if="riskError" class="error">{{ riskError }}</p>
+      <div v-if="riskLoading && !riskFeed" class="panel owner-empty"><p class="muted">Проверяем данные профиля, законодательства и закупок…</p></div>
+      <template v-else-if="riskFeed">
+        <div class="owner-digest-grid risk-summary">
+          <div class="panel owner-stat"><span>Всего сигналов</span><strong>{{ riskFeed.summary.total }}</strong></div>
+          <div class="panel owner-stat"><span>Требуют внимания</span><strong>{{ riskFeed.summary.urgent }}</strong></div>
+          <div class="panel owner-stat"><span>Сроки заявок</span><strong>{{ riskFeed.summary.procurement_deadlines }}</strong></div>
+        </div>
+        <div v-if="riskFeed.data_gaps.length" class="panel risk-gaps">
+          <strong>Ограничения оценки</strong>
+          <ul><li v-for="gap in riskFeed.data_gaps" :key="gap">{{ gap }}</li></ul>
+        </div>
+        <div v-if="riskFeed.items.length" class="owner-document-list">
+          <article v-for="item in riskFeed.items" :key="item.id" class="panel owner-document risk-card">
+            <div class="owner-document-meta">
+              <span class="risk-severity" :class="'severity-' + item.severity">{{ riskSeverityLabel(item.severity) }}</span>
+              <span>{{ item.kind === "legal_change" ? "Законодательство" : item.kind === "procurement_deadline" ? "Срок закупки" : "Мониторинг" }}</span>
+              <span v-if="item.effective_from">{{ item.kind === "procurement_deadline" ? "Срок: " : "Дата: " }}{{ formatDate(item.effective_from) }}</span>
+            </div>
+            <h3>{{ item.title }}</h3>
+            <p class="owner-document-summary">{{ item.description }}</p>
+            <div class="owner-relevance"><strong>Что сделать:</strong> {{ item.action }}</div>
+            <div v-if="item.match_reasons.length" class="owner-document-footer"><span>{{ item.match_reasons.join(" · ") }}</span><a v-if="item.source_url" :href="item.source_url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a></div>
+            <div v-if="item.verification_state === 'unverified'" class="owner-change-verification"> <BmsIcon name="alert-circle" :size="13" /> Автоматическое изменение · не проверено юристом</div>
+            <div v-else-if="item.verification_state === 'verified'" class="owner-change-verification verified"><BmsIcon name="check-circle" :size="13" /> Изменение прошло ручную проверку</div>
+          </article>
+        </div>
+        <div v-else class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="check-circle" :size="20" /></div><div><h3>Сигналов не обнаружено</h3><p>На момент проверки нет подходящих срочных сроков или изменений в доступных данных. Это не является гарантией отсутствия юридических рисков.</p></div></div>
+        <p class="owner-disclaimer">{{ riskFeed.disclaimer }}</p>
+      </template>
     </section>
 
     <section v-else-if="activeSection === 'search'" class="owner-section">
@@ -512,4 +563,8 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-change-details>div{margin-top:12px}
 .owner-change-details strong{font-size:10px;color:var(--muted)}
 .owner-change-details p{margin:5px 0 0;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+
+<style scoped>
+.risk-summary{margin-bottom:12px}.risk-gaps{padding:14px 16px;margin-bottom:12px}.risk-gaps strong{font-size:12px}.risk-gaps ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.6}.risk-card{display:grid;gap:8px}.risk-severity{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:10px;font-weight:650}.risk-severity.severity-critical,.risk-severity.severity-high{color:#e58b8b}.risk-severity.severity-medium{color:#d39b55}.risk-severity.severity-low{color:#79b99a}.risk-severity.severity-info{color:var(--muted)}
 </style>
