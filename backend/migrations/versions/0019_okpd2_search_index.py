@@ -8,6 +8,7 @@ depends_on = None
 
 
 def upgrade():
+    op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     op.create_index(
         "ix_okpd2_codes_name_trgm",
         "okpd2_codes",
