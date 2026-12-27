@@ -116,6 +116,14 @@ export const api = {
   markNotificationRead: (id:string) => request<{id:string;read_at:string}>("/notifications/"+id+"/read",{method:"POST"}),
   markAllNotificationsRead: () => request<{updated:number}>("/notifications/read-all",{method:"POST"}),
   updateNotificationPreferences: (payload:NotificationPreferences) => request<NotificationPreferences>("/notifications/preferences",{method:"PUT",body:JSON.stringify(payload)}),
+  downloadWeeklyDigestFormat: async (businessId:string,format:"csv"|"xlsx"|"pdf") => {
+    const response = await fetch(API_BASE+"/exports/businesses/"+businessId+"/weekly."+format, { credentials:"include" });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.detail ?? "Не удалось сформировать экспорт");
+    }
+    return response.blob();
+  },
   downloadWeeklyDigest: async (businessId:string) => {
     const response = await fetch(API_BASE+"/exports/businesses/"+businessId+"/weekly.csv", { credentials:"include" });
     if (!response.ok) {
