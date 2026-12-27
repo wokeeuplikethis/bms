@@ -37,6 +37,8 @@ export interface SourceSyncResult { source: string; status: string; items_seen?:
 export interface BusinessFeedItem extends LegalDocument { category: string; relevance_level: "high" | "medium"; relevance_reason: string; }
 export interface LegalChunkSearchResult { id:string; document_id:string; document_title:string; source_name:string; article_number:string|null; part_number:string|null; heading:string|null; content:string; source_url:string; version_label:string|null; effective_from:string|null; effective_to:string|null; legal_status:string; rank:number; }
 export interface ProcurementProfile { business_id:string; okpd2_codes:string[]; procurement_law:"44_fz"|"223_fz"|"both"; min_amount:number|null; max_amount:number|null; experience_years:number|null; }
+export interface ProcurementNotice { id:string; purchase_number:string|null; procurement_law:string; title:string; description:string|null; customer_name:string|null; customer_inn:string|null; region_code:string|null; okpd2_codes:string[]; matched_okpd2_codes:string[]; initial_price:number|null; currency:string; published_at:string|null; application_deadline:string|null; status:string; notice_url:string; match_score:number; match_reasons:string[]; fetched_at:string; }
+export interface ProcurementFeed { items:ProcurementNotice[]; profile_configured:boolean; source_status:{source:string;access_status:string;connected:boolean;notice_count:number;last_checked_at:string|null;last_success_at:string|null;stale?:boolean;last_error:string|null}; message:string|null; }
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
@@ -84,6 +86,8 @@ export const api = {
   businessFeed: (businessId:string) => request<BusinessFeedItem[]>(`/legislation/business-feed/${businessId}`),
   procurementProfile: (businessId:string) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`),
   saveProcurementProfile: (businessId:string,payload:Omit<ProcurementProfile,"business_id">) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`,{method:"PUT",body:JSON.stringify(payload)}),
+  procurementNotices: (businessId:string) => request<ProcurementFeed>(`/procurements/businesses/${businessId}/notices`),
+  procurementStatus: () => request<{source:string;access_status:string;connected:boolean;notice_count:number;last_checked_at:string|null;last_success_at:string|null;last_error:string|null;message:string}>(`/procurements/status`),
   searchBusinessLaw: (businessId:string,q:string) => request<BusinessFeedItem[]>(`/legislation/business-search/${businessId}?q=${encodeURIComponent(q)}`),
   searchLegalText: (businessId:string,q:string) => request<LegalChunkSearchResult[]>(`/legislation/business-legal-search/${businessId}?q=${encodeURIComponent(q)}`),
   syncLegislation: () => request<{results:SourceSyncResult[]}>("/legislation/sync",{method:"POST"}),
