@@ -16,6 +16,7 @@ const error = ref("");
 const impersonationError = ref("");
 const impersonationBusy = ref(false);
 const showForm = ref(false);
+const adminSection = ref<"overview" | "businesses" | "sources" | "catalog">("overview");
 const editingId = ref<string | null>(null);
 
 const legalForm = ref<"IP" | "LEGAL_ENTITY">("IP");
@@ -159,7 +160,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="page-content">
+    <section class="page-content" :class="{ 'admin-layout': user?.role === 'admin' && !user?.is_impersonating }">
       <template v-if="loading">
         <div class="panel muted loading-state">Загрузка рабочего пространства…</div>
       </template>
@@ -181,13 +182,19 @@ onMounted(() => {
         <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
       </div>
 
+      <nav v-if="user?.role === 'admin' && !user?.is_impersonating" class="admin-workspace-nav" aria-label="Разделы администрирования">
+        <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon">⌂</span><span>Обзор</span></button>
+        <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon">▣</span><span>Бизнесы</span></button>
+        <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon">◷</span><span>Источники</span></button>
+        <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon">▤</span><span>Справочники</span></button>
+      </nav>
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
-      <div v-if="user?.role === 'admin' && !user?.is_impersonating" class="section-block"><OkvedCatalogImport /></div>
-      <LegislationPanel v-if="user" :can-sync="user.role === 'admin' && !user.is_impersonating" />
+      <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><OkvedCatalogImport /></div>
+      <LegislationPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" :can-sync="true" />
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
-      <div v-else class="section-block">
+      <div v-else-if="adminSection === 'overview' || adminSection === 'businesses'" class="section-block">
         <div class="section-heading">
           <h2>Профили бизнеса</h2>
           <span class="count">{{ businesses.length }}</span>
@@ -287,7 +294,7 @@ onMounted(() => {
         </div>
       </form>
 
-      <div v-if="user?.role === 'admin' && !user?.is_impersonating" class="section-block roadmap">
+      <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'overview'" class="section-block roadmap">
         <div class="section-heading">
           <h2>Модули системы</h2>
           <span class="muted">Поэтапное подключение</span>
