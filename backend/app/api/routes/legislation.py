@@ -248,6 +248,7 @@ def list_business_feed(
             "applicability_status": relevance["status"],
             "applicability_label": relevance["status_label"],
             "missing_fields": relevance["missing_fields"],
+            "matched_traits": relevance.get("matched_traits", []),
             "matched_rules": relevance["matched_rules"],
             "score": relevance["score"],
         })
