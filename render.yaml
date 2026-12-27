@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: bms-dev
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    preDeployCommand: alembic upgrade head
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: BMS_ENVIRONMENT
+        value: production
+      - key: BMS_SECRET_KEY
+        generateValue: true
+      - key: BMS_SETUP_TOKEN
+        generateValue: true
+      - key: BMS_DATABASE_URL
+        sync: false
+      - key: BMS_FRONTEND_ORIGIN
+        value: https://bms-dev.onrender.com
+      - key: BMS_COOKIE_SECURE
+        value: "true"
+      - key: BMS_SESSION_TTL_HOURS
+        value: "12"
