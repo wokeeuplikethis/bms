@@ -1,0 +1,93 @@
+# API BMS — предварительный контракт
+
+Базовый префикс: `/api/v1`. Формат: JSON; даты ISO 8601; ошибки в едином формате. OpenAPI генерируется FastAPI. Контракт уточняется по мере реализации.
+
+## Аутентификация
+- POST /auth/login
+- POST /auth/logout
+- POST /auth/refresh
+- GET /auth/me
+
+## Профили бизнеса
+- GET /businesses
+- POST /businesses
+- GET /businesses/{business_id}
+- PATCH /businesses/{business_id}
+- GET /businesses/{business_id}/profile
+- PUT /businesses/{business_id}/profile
+- GET /reference/okved
+- GET /reference/regions
+
+## Документы
+- GET /documents
+- GET /documents/{document_id}
+- GET /documents/{document_id}/versions
+- GET /documents/{document_id}/changes
+- GET /documents/{document_id}/relations
+- GET /documents/{document_id}/versions/{version_id}/chunks
+
+Фильтры каталога: document_type, legal_status, topic, source_id, jurisdiction, published_from/to, effective_from/to, business_id.
+
+## Рекомендации
+- GET /businesses/{business_id}/recommendations
+- GET /recommendations/{recommendation_id}
+- PATCH /recommendations/{recommendation_id}/status
+- POST /recommendations/{recommendation_id}/comments
+- GET /recommendations/{recommendation_id}/evidence
+
+## Уведомления и отчёты
+- GET /notifications
+- PATCH /notifications/{notification_id}/read
+- POST /reports
+- GET /reports/{report_id}
+- GET /reports/{report_id}/download
+
+## Администрирование
+- GET /admin/sources
+- POST /admin/sources
+- PATCH /admin/sources/{source_id}
+- POST /admin/sources/{source_id}/runs
+- GET /admin/collection-runs
+- GET /admin/review-tasks
+- POST /admin/review-tasks/{task_id}/decision
+- GET /admin/audit-logs
+
+## Общие правила
+
+- Все маршруты, кроме публичных reference/health и login, требуют аутентификации.
+- Доступ к business_id проверяется на сервере для каждого запроса.
+- Пагинация обязательна для коллекций; сортировка и фильтры имеют allowlist.
+- PATCH изменяет только переданные поля; PUT заменяет ресурс целиком.
+- Ошибки: code, message, details, request_id.
+- 401 — нет аутентификации; 403 — недостаточно прав; 404 — ресурс отсутствует/недоступен; 409 — конфликт состояния; 422 — ошибка валидации; 429 — лимит запросов.
+- Длительные сборы и отчёты возвращают идентификатор задания и статус, а не удерживают HTTP-запрос.
+- API не возвращает секреты источников, настройки провайдера или приватные данные другого бизнеса.
+
+## Пример рекомендации
+
+```json
+{
+  "id": "uuid",
+  "status": "needs_review",
+  "title": "Проверить применимость изменения",
+  "summary": "В документе обнаружено изменение положения, потенциально связанного с профилем бизнеса.",
+  "priority": "medium",
+  "applicability": {
+    "result": "possible",
+    "confidence": 0.72,
+    "missing_factors": ["уточнить категорию работников"]
+  },
+  "evidence": [
+    {
+      "document_id": "uuid",
+      "version_id": "uuid",
+      "chunk_id": "uuid",
+      "source_url": "https://example.gov.ru/document"
+    }
+  ],
+  "as_of": "2026-12-27T00:00:00Z",
+  "algorithm_version": "applicability-0.1"
+}
+```
+
+Пример иллюстративный, не является реальным правовым выводом.
