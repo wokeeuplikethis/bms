@@ -20,6 +20,20 @@ export interface Business {
   country_code: string; region_code: string | null; region_territory_code: string | null; municipality_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
 export interface Territory { code:string; name:string; level:"country"|"region"|"municipality"; parent_code:string|null; }
+export interface BusinessSignal {
+  id:string; signal_type:"legal_change"|"publication"|"procurement"|"deadline";
+  title:string; what_happened:string; why_relevant:string; recommended_action:string;
+  due_at:string|null; significance:number; urgency_score:number; impact_score:number; confidence:number;
+  confidence_breakdown:Record<string,unknown>; scoring_breakdown:Record<string,unknown>;
+  sources:Array<{label:string;url?:string|null;published_at?:string|null;[key:string]:unknown}>;
+  verification_status:"verified"|"unverified"|"source_data"|"rejected";
+  status:"new"|"in_progress"|"completed"|"not_relevant"; not_relevant_reason:string|null;
+  created_at:string; updated_at:string;
+}
+export interface TodayOverview {
+  top_actions:BusinessSignal[]; upcoming_deadlines:BusinessSignal[]; new_this_week:number;
+  data_status:Array<{kind:string;label:string}>; as_of:string;
+}
 export interface ApplicabilityRule {
   id:string; slug:string; topic:string; conditions:Record<string,unknown>;
   include_terms:string[]; exclude_terms:string[]; weight:number; explanation:string;
@@ -97,6 +111,10 @@ export const api = {
     return request<Territory[]>("/applicability/territories?"+params.toString());
   },
   territoryCatalogStatus: () => request<{source:string;source_url:string;counts:Record<string,number>}>("/applicability/territories/status"),
+  businessSignals: (businessId:string) => request<BusinessSignal[]>("/businesses/"+businessId+"/signals"),
+  todayOverview: (businessId:string) => request<TodayOverview>("/businesses/"+businessId+"/today"),
+  createBusinessDeadline: (businessId:string,payload:{title:string;description:string|null;deadline_type:"user_task"|"tax"|"reporting"|"legal"|"other";due_at:string;source_url:string|null;source_label:string|null}) => request<{id:string;title:string;due_at:string}>("/businesses/"+businessId+"/deadlines",{method:"POST",body:JSON.stringify(payload)}),
+  updateSignalStatus: (id:string,payload:{status:"new"|"in_progress"|"completed"|"not_relevant";reason?:string|null}) => request<BusinessSignal>("/signals/"+id+"/status",{method:"PATCH",body:JSON.stringify(payload)}),
   updateDocumentApplicability: (id:string,payload:{territory_level:"unknown"|"federal"|"region"|"municipality";territory_code:string|null;topics:string[];legal_forms:string[];procurement_law:"44_fz"|"223_fz"|null}) => request<{id:string}>("/legislation/admin/documents/"+id+"/applicability",{method:"PATCH",body:JSON.stringify(payload)}),
   applicabilityRules: () => request<ApplicabilityRule[]>("/applicability/rules"),
   createApplicabilityRule: (payload:Omit<ApplicabilityRule,"id"|"version"|"affected_businesses"|"updated_at">) => request<ApplicabilityRule>("/applicability/rules",{method:"POST",body:JSON.stringify(payload)}),
