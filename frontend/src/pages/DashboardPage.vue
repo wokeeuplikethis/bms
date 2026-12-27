@@ -6,6 +6,7 @@ import OkvedEditor from "../components/OkvedEditor.vue";
 import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
 import LegislationPanel from "../components/LegislationPanel.vue";
 import BusinessOwnerDashboard from "../components/BusinessOwnerDashboard.vue";
+import BmsIcon from "../components/BmsIcon.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -155,9 +156,9 @@ onMounted(() => {
     <header class="topbar">
       <div class="brand"><span class="brand-mark small">B</span><span>BMS</span></div>
       <div class="top-actions">
-        <button class="icon-button" aria-label="Переключить тему" @click="toggleTheme">{{ dark ? "☼" : "◐" }}</button>
+        <button class="icon-button theme-toggle" aria-label="Переключить тему" :title="dark ? 'Светлая тема' : 'Тёмная тема'" @click="toggleTheme"><BmsIcon :name="dark ? 'sun' : 'moon'" :size="18" /></button>
         <span class="user-email">{{ user?.email }}</span>
-        <button class="text-button" @click="logout">Выйти</button>
+        <button class="text-button logout-button" @click="logout"><BmsIcon name="logout" :size="15" /> Выйти</button>
       </div>
     </header>
 
@@ -184,11 +185,11 @@ onMounted(() => {
       </div>
 
       <nav v-if="user?.role === 'admin' && !user?.is_impersonating" class="admin-workspace-nav" :class="{ collapsed: adminNavCollapsed }" aria-label="Разделы администрирования">
-        <button class="admin-nav-toggle" type="button" :title="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="adminNavCollapsed = !adminNavCollapsed"><span aria-hidden="true">{{ adminNavCollapsed ? "»" : "«" }}</span><span class="admin-nav-label">{{ adminNavCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
-        <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon">⌂</span><span class="admin-nav-label">Обзор</span></button>
-        <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Бизнесы</span></button>
-        <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon">◷</span><span class="admin-nav-label">Источники</span></button>
-        <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon">▤</span><span class="admin-nav-label">Справочники</span></button>
+        <button class="admin-nav-toggle" type="button" :title="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" :aria-label="adminNavCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="adminNavCollapsed = !adminNavCollapsed"><BmsIcon :name="adminNavCollapsed ? 'chevron-right' : 'chevron-left'" :size="17" /><span class="admin-nav-label">{{ adminNavCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
+        <button :class="{ active: adminSection === 'overview' }" @click="adminSection = 'overview'"><span class="admin-nav-icon"><BmsIcon name="dashboard" :size="19" /></span><span class="admin-nav-label">Обзор</span></button>
+        <button :class="{ active: adminSection === 'businesses' }" @click="adminSection = 'businesses'"><span class="admin-nav-icon"><BmsIcon name="building" :size="19" /></span><span class="admin-nav-label">Бизнесы</span></button>
+        <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon"><BmsIcon name="sources" :size="19" /></span><span class="admin-nav-label">Источники</span></button>
+        <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon"><BmsIcon name="book-open" :size="19" /></span><span class="admin-nav-label">Справочники</span></button>
       </nav>
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><OkvedCatalogImport /></div>
@@ -203,7 +204,7 @@ onMounted(() => {
         </div>
 
         <div v-if="!businesses.length" class="empty-state panel">
-          <div class="empty-icon">⌂</div>
+          <div class="empty-icon"><BmsIcon name="building" :size="25" /></div>
           <h3>Пока нет профилей</h3>
           <p class="muted">Добавьте ИП или организацию, чтобы настроить персональный мониторинг.</p>
           <button class="secondary-button" @click="openCreateForm">Создать профиль</button>
