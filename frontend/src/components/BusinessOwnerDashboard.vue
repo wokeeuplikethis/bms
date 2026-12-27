@@ -7,7 +7,7 @@ const props = defineProps<{ business: Business }>();
 const emit = defineEmits<{ edit: [] }>();
 
 type Section = "changes" | "orders" | "risks" | "search" | "digest" | "profile";
-const sections: { id: Section; title: string }[] = [
+const sections: { id: Section; title: string; icon: string }[] = [
   { id: "changes", title: "Изменения", icon: "◷" },
   { id: "orders", title: "Заказы", icon: "▤" },
   { id: "risks", title: "Риски", icon: "◇" },
