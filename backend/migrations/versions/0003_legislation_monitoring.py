@@ -1,5 +1,6 @@
 """Add official source registry and ingested publications."""
 from alembic import op
+import uuid
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
@@ -75,12 +76,12 @@ def upgrade():
             sa.column("allowed_host", sa.String), sa.column("is_enabled", sa.Boolean),
             sa.column("polling_interval_minutes", sa.Integer)),
         [
-            {"id": "a9b5b13e-8915-4e44-82b5-000000000001", "slug": "fns-news",
+            {"id": uuid.UUID("a9b5b13e-8915-4e44-82b5-000000000001"), "slug": "fns-news",
              "name": "Федеральная налоговая служба — новости", "owner": "ФНС России",
              "source_type": "rss", "content_class": "official_news", "access_mode": "rss",
              "website_url": "https://www.nalog.gov.ru/", "feed_url": "https://www.nalog.gov.ru/rn77/rss/",
              "allowed_host": "www.nalog.gov.ru", "is_enabled": True, "polling_interval_minutes": 360},
-            {"id": "a9b5b13e-8915-4e44-82b5-000000000002", "slug": "official-publication",
+            {"id": uuid.UUID("a9b5b13e-8915-4e44-82b5-000000000002"), "slug": "official-publication",
              "name": "Официальный интернет-портал правовой информации", "owner": "Государственная система правовой информации",
              "source_type": "website", "content_class": "normative_acts", "access_mode": "manual",
              "website_url": "https://pravo.gov.ru/", "feed_url": None,
