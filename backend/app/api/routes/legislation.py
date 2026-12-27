@@ -351,9 +351,9 @@ def search_business_legal_text(
     elif status == "expired":
         base = base.filter(or_(LegalChunk.legal_status == "repealed", LegalChunk.effective_to < today))
     if law == "44_fz":
-        base = base.filter(LegalDocument.title.ilike("%44-ФЗ%"))
+        base = base.filter(LegalDocument.law_code == "44_fz")
     elif law == "223_fz":
-        base = base.filter(LegalDocument.title.ilike("%223-ФЗ%"))
+        base = base.filter(LegalDocument.law_code == "223_fz")
     if article:
         base = base.filter(LegalChunk.article_number.ilike("%" + article.strip() + "%"))
     if valid_from:
@@ -434,9 +434,9 @@ def list_business_legal_changes(
     law = profile.procurement_law
     law_conditions = []
     if law in {"44_fz", "both"}:
-        law_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
+        law_conditions.append(LegalDocument.law_code == "44_fz")
     if law in {"223_fz", "both"}:
-        law_conditions.append(LegalDocument.title.ilike("%223-ФЗ%"))
+        law_conditions.append(LegalDocument.law_code == "223_fz")
     if not law_conditions:
         return []
 
