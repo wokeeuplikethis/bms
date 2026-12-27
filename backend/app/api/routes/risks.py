@@ -151,10 +151,15 @@ def get_business_risks(
         )
         if profile.procurement_law != "both":
             notice_query = notice_query.filter(ProcurementNotice.procurement_law == profile.procurement_law)
+        if profile.min_amount is not None:
+            notice_query = notice_query.filter(ProcurementNotice.initial_price >= profile.min_amount)
+        if profile.max_amount is not None:
+            notice_query = notice_query.filter(ProcurementNotice.initial_price <= profile.max_amount)
         notices = notice_query.order_by(ProcurementNotice.application_deadline.asc()).limit(500).all()
-        wanted = {str(code).strip() for code in profile.okpd2_codes or []}
+        wanted = [str(code).strip() for code in profile.okpd2_codes or []]
         for notice in notices:
-            matched = sorted(wanted.intersection({str(code).strip() for code in notice.okpd2_codes or []}))
+            notice_codes = {str(code).strip() for code in notice.okpd2_codes or []}
+            matched = sorted(code for code in notice_codes if any(code == selected or code.startswith(selected + ".") for selected in wanted))
             if not matched:
                 continue
             severity = classify_notice_deadline(notice.application_deadline, now)
