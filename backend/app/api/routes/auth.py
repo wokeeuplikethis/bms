@@ -27,13 +27,13 @@ def set_session_cookie(response: Response, token: str) -> None:
 
 
 def user_payload(user, session: UserSession | None = None, admin: User | None = None) -> UserResponse:
-    impersonating = bool(session and session.impersonated_user_id and admin)
+    impersonating = bool((session and session.impersonated_user_id and admin) or getattr(user, "is_impersonating", False))
     return UserResponse(
         id=str(user.id),
         email=user.email,
         role="user" if impersonating else user.role,
         is_impersonating=impersonating,
-        admin_email=admin.email if impersonating else None,
+        admin_email=(admin.email if admin else getattr(user, "admin_email", None)) if impersonating else None,
         impersonated_business_id=str(session.impersonated_business_id) if impersonating and session.impersonated_business_id else None,
     )
 
@@ -92,7 +92,7 @@ def restore_session(context: tuple[User, UserSession] = Depends(get_current_sess
     )
 
 
-@router.post("/impersonate/{business_id}", response_model=AuthResponse)
+@router.post("/impersonation/start/{business_id}", response_model=AuthResponse)
 def start_impersonation(
     business_id: UUID,
     context: tuple[User, UserSession] = Depends(get_current_session),
