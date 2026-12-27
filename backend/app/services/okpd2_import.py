@@ -28,8 +28,8 @@ def _decode(raw: bytes) -> str:
 
 
 def parse_okpd2_csv(raw: bytes) -> list[tuple[str, str]]:
-    if not raw or len(raw) > 5 * 1024 * 1024:
-        raise ValueError("Файл пуст или превышает 5 МБ")
+    if not raw or len(raw) > 10 * 1024 * 1024:
+        raise ValueError("Файл пуст или превышает 10 МБ")
     content = _decode(raw)
     try:
         dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\t")
