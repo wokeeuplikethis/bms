@@ -368,11 +368,11 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
             <span>{{ effectiveLabel(item) }}</span>
           </div>
           <div class="owner-change-verification" :class="{ verified:item.is_verified }">
-            <BmsIcon :name="item.is_verified ? 'shield-check' : 'alert-circle'" :size="14" />
-            {{ item.is_verified ? "Результат проверки подтверждён администратором" : "Требуется проверка содержания и правового смысла" }}
-            <template v-if="item.verified_at"> · {{ formatDate(item.verified_at) }}</template>
+            <BmsIcon :name="item.review_status === 'confirmed' ? 'shield-check' : 'alert-circle'" :size="14" />
+            {{ item.review_status === "confirmed" ? "Изменение подтверждено проверкой" : item.review_status === "rejected" ? "Автоматический результат отклонён" : "Требуется проверка содержания и правового смысла" }}
+            <template v-if="item.reviewed_at"> · {{ formatDate(item.reviewed_at) }}</template>
           </div>
-          <p v-if="item.is_verified && item.verification_note" class="owner-verification-note">{{ item.verification_note }}</p>
+          <p v-if="item.review_note" class="owner-verification-note">{{ item.review_note }}</p>
           <details v-if="item.before_text || item.after_text" class="owner-change-details">
             <summary>Посмотреть, что именно изменилось</summary>
             <div v-if="item.before_text"><strong>Было в предыдущей редакции</strong><p>{{ item.before_text }}</p></div>
