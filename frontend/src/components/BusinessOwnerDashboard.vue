@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
 import BmsIcon from "./BmsIcon.vue";
 import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type ProcurementProfile, type ProcurementFeed } from "../services/api";
@@ -49,6 +49,14 @@ const searched = ref(false);
 const procurementFeed = ref<ProcurementFeed | null>(null);
 const procurementLoading = ref(false);
 const procurementError = ref("");
+const weeklyFeedItems = computed(() => {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return feedItems.value.filter((item) => new Date(item.published_at || item.first_seen_at).getTime() >= cutoff);
+});
+const weeklyProcurementItems = computed(() => {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return (procurementFeed.value?.items || []).filter((item) => item.published_at && new Date(item.published_at).getTime() >= cutoff);
+});
 
 async function loadFeed() {
   feedLoading.value = true;
@@ -167,7 +175,7 @@ async function loadWorkspace() {
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
-watch(activeSection, (section) => { if (section === "orders") loadProcurementNotices(); });
+watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); });
 </script>
 
 <template>
@@ -296,13 +304,22 @@ watch(activeSection, (section) => { if (section === "orders") loadProcurementNot
     </section>
 
     <section v-else-if="activeSection === 'digest'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">СВОДКА ЗА НЕДЕЛЮ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Счётчики отражают только данные, фактически доступные BMS, а не полноту всего рынка или законодательства.</p></div></div>
+      <div class="owner-section-heading"><div><p class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Сводка строится по данным, фактически сохранённым BMS. Она не означает полноту всего рынка или законодательства.</p></div></div>
       <div class="owner-digest-grid">
-        <article class="panel owner-stat"><span>Профильные публикации</span><strong>{{ feedItems.length }}</strong><small>В текущей ленте</small></article>
-        <article class="panel owner-stat"><span>Новые закупки</span><strong>—</strong><small>ЕИС ещё не подключена</small></article>
-        <article class="panel owner-stat"><span>Подтверждённые риски</span><strong>—</strong><small>Нет связки с контрактами</small></article>
+        <article class="panel owner-stat"><span>Профильные публикации</span><strong>{{ weeklyFeedItems.length }}</strong><small>За последние 7 дней</small></article>
+        <article class="panel owner-stat"><span>Новые закупки</span><strong>{{ procurementFeed?.source_status.connected ? weeklyProcurementItems.length : "—" }}</strong><small>{{ procurementFeed?.source_status.connected ? "Совпадения по вашему профилю" : "ЕИС ещё не подключена" }}</small></article>
+        <article class="panel owner-stat"><span>Подтверждённые риски</span><strong>—</strong><small>Механизм оценки ещё не подключён</small></article>
       </div>
-      <div class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="calendar" :size="20" /></div><div><h3>Автоматический недельный дайджест ещё настраивается</h3><p>После подключения нормативных редакций и ЕИС здесь появится сводка новых изменений, закупок и рисков за выбранную неделю.</p></div></div>
+      <div v-if="weeklyFeedItems.length" class="owner-document-list">
+        <article v-for="item in weeklyFeedItems" :key="item.id" class="panel owner-document">
+          <div class="owner-document-meta"><span class="owner-document-category">{{ item.category }}</span><span>{{ item.source_name }} · {{ formatDate(item.published_at || item.first_seen_at) }}</span></div>
+          <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
+          <div class="owner-document-footer"><span>{{ documentStatus(item) }}</span><a :href="item.document_url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a></div>
+        </article>
+      </div>
+      <div v-else class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="calendar" :size="20" /></div><div><h3>Новых профильных публикаций за неделю нет</h3><p>Здесь появятся материалы, которые фактически получены из подключённых источников и прошли фильтр релевантности.</p></div></div>
+      <div v-if="!procurementFeed?.source_status.connected" class="panel owner-profile-note"><strong>Закупки в недельной сводке пока недоступны</strong><p>Источник ЕИС требует регистрации получателя и настройки доступа. BMS не подменяет отсутствие данных нулевым числом.</p></div>
     </section>
 
     <section v-else class="owner-section">
