@@ -158,8 +158,24 @@ def evaluate_document_applicability(
             }
 
     document_forms = list(getattr(document, "legal_forms", []) or [])
+    if document_forms and not profile["legal_form"]:
+        return {
+            "status": "insufficient_data",
+            "status_label": STATUS_LABELS["insufficient_data"],
+            "score": 0,
+            "matched_rules": [],
+            "missing_fields": ["организационно-правовая форма"],
+            "match_reasons": [],
+        }
     if document_forms and profile["legal_form"] not in document_forms:
-        return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+        return {
+            "status": "not_relevant",
+            "status_label": STATUS_LABELS["not_relevant"],
+            "score": 0,
+            "matched_rules": [],
+            "missing_fields": [],
+            "match_reasons": ["Документ ограничен другой организационно-правовой формой."],
+        }
 
     text = _normalize(" ".join([getattr(document, "title", "") or "", getattr(document, "summary", "") or ""]))
     topics = {_normalize(topic) for topic in (getattr(document, "topics", []) or [])}
