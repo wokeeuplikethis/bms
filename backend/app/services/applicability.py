@@ -219,8 +219,17 @@ def evaluate_document_applicability(
                 rule_missing.append(missing_field)
             elif matched is True:
                 actual = profile.get(profile_keys.get(key, key))
-                if key == "procurement_laws" and actual == "both":
-                    actual = ["44_fz", "223_fz"]
+                if key in {"okved_prefixes", "okpd2_prefixes"}:
+                    prefixes = [str(value) for value in _as_values(expected)]
+                    actual = [
+                        str(code) for code in (actual or [])
+                        if any(str(code).startswith(prefix) for prefix in prefixes)
+                    ]
+                elif key == "procurement_laws":
+                    actual = ["44_fz", "223_fz"] if actual == "both" else [actual]
+                    actual = [value for value in actual if value in _as_values(expected)]
+                elif not isinstance(actual, list):
+                    actual = [actual]
                 matched_conditions.append({
                     "field": condition_labels.get(key, key),
                     "values": actual if isinstance(actual, list) else [actual],
