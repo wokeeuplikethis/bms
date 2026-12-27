@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LawSourceResponse(BaseModel):
@@ -32,8 +32,8 @@ class LegalDocumentResponse(BaseModel):
     first_seen_at: datetime
     territory_level: str = "unknown"
     territory_code: str | None = None
-    topics: list[str] = []
-    legal_forms: list[str] = []
+    topics: list[str] = Field(default_factory=list)
+    legal_forms: list[str] = Field(default_factory=list)
     procurement_law: str | None = None
 
 
