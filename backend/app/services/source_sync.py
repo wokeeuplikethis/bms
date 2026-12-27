@@ -76,7 +76,8 @@ def parse_feed(payload: bytes) -> list[dict]:
         raise ValueError("Источник вернул не RSS/Atom XML; публикации не импортированы")
     entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
     if not entries:
-        raise ValueError("RSS/Atom-лента не содержит записей; проверьте адрес источника")
+        child_names = [child.tag.rsplit("}", 1)[-1] for child in list(root)[:12]]
+        raise ValueError(f"RSS/Atom-лента не содержит записей (root={root_name}, children={child_names})")
     parsed_items = []
     for entry in entries[:MAX_ITEMS]:
         title = _text(entry, ("title",))
