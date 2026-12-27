@@ -129,7 +129,6 @@ async function saveProcurementProfile() {
       max_amount: max,
       experience_years: years,
     });
-    okpd2Text.value = procurement.value.okpd2_codes.join(", ");
     profileSaved.value = true;
   } catch (error) {
     profileError.value = error instanceof Error ? error.message : "Не удалось сохранить профиль закупок";
