@@ -106,9 +106,9 @@ def list_business_notices(
     )
     if profile.procurement_law != "both":
         query = query.filter(ProcurementNotice.procurement_law == profile.procurement_law)
-    if business.region_code:
+    if business.region_territory_code:
         query = query.filter(
-            (ProcurementNotice.region_code == business.region_code)
+            (ProcurementNotice.region_code == business.region_territory_code)
             | ProcurementNotice.region_code.is_(None)
         )
     rows = query.order_by(
