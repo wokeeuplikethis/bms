@@ -5,7 +5,7 @@ import ipaddress
 import json
 import re
 import socket
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
@@ -443,7 +443,7 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                         if item["redaction"].get("redstatus") == "не вступившая"
                     ],
                 }
-                document.last_seen_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                document.last_seen_at = datetime.now(timezone.utc)
                 if is_new_document:
                     result["items_created"] += 1
                 result["items_seen"] += 1
