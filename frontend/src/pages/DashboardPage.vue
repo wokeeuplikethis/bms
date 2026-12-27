@@ -177,11 +177,11 @@ onMounted(() => {
       <template v-else>
       <div class="page-heading">
         <div>
-          <p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
-          <h1>Обзор</h1>
-          <p class="muted">Профили бизнеса и персональный мониторинг правовых изменений.</p>
+          <p class="eyebrow">АДМИНИСТРИРОВАНИЕ BMS</p>
+          <h1>{{ adminSection === "overview" ? "Обзор системы" : adminSection === "businesses" ? "Бизнесы" : adminSection === "sources" ? "Источники данных" : "Справочники" }}</h1>
+          <p class="muted">{{ adminSection === "overview" ? "Состояние основных модулей и быстрый переход к управлению." : adminSection === "businesses" ? "Профили компаний и настройки персонального мониторинга." : adminSection === "sources" ? "Подключения, расписание сбора и полученные публикации." : "Классификаторы и справочные данные BMS." }}</p>
         </div>
-        <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
+        <button v-if="adminSection === 'businesses'" class="primary-button compact" @click="openCreateForm"><BmsIcon name="plus" :size="16" /> Добавить бизнес</button>
       </div>
 
       <nav v-if="user?.role === 'admin' && !user?.is_impersonating" class="admin-workspace-nav" :class="{ collapsed: adminNavCollapsed }" aria-label="Разделы администрирования">
@@ -197,7 +197,7 @@ onMounted(() => {
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
-      <div v-else-if="adminSection === 'overview' || adminSection === 'businesses'" class="section-block">
+      <div v-else-if="adminSection === 'businesses'" class="section-block">
         <div class="section-heading">
           <h2>Профили бизнеса</h2>
           <span class="count">{{ businesses.length }}</span>
@@ -297,17 +297,35 @@ onMounted(() => {
         </div>
       </form>
 
-      <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'overview'" class="section-block roadmap">
-        <div class="section-heading">
-          <h2>Модули системы</h2>
-          <span class="muted">Поэтапное подключение</span>
+      <section v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'overview'" class="section-block admin-overview">
+        <div class="admin-overview-grid">
+          <article class="panel admin-overview-card">
+            <div class="admin-overview-icon"><BmsIcon name="building" :size="19" /></div>
+            <span>Профили бизнеса</span><strong>{{ businesses.length }}</strong>
+            <button class="text-button" @click="adminSection = 'businesses'">Управлять профилями <BmsIcon name="arrow-up-right" :size="14" /></button>
+          </article>
+          <article class="panel admin-overview-card">
+            <div class="admin-overview-icon"><BmsIcon name="radio-tower" :size="19" /></div>
+            <span>Источники и публикации</span><strong>Мониторинг</strong>
+            <button class="text-button" @click="adminSection = 'sources'">Открыть источники <BmsIcon name="arrow-up-right" :size="14" /></button>
+          </article>
+          <article class="panel admin-overview-card">
+            <div class="admin-overview-icon"><BmsIcon name="book-open" :size="19" /></div>
+            <span>Справочные данные</span><strong>ОКВЭД</strong>
+            <button class="text-button" @click="adminSection = 'catalog'">Открыть справочники <BmsIcon name="arrow-up-right" :size="14" /></button>
+          </article>
         </div>
-        <div class="module-list">
-          <div class="module-row"><span class="module-dot active"></span><span>Профили бизнеса</span><span class="module-status ready">Работает</span></div>
-          <div class="module-row"><span class="module-dot active"></span><span>Мониторинг источников</span><span class="module-status ready">Первый этап работает</span></div>
-          <div class="module-row"><span class="module-dot"></span><span>Анализ изменений и рекомендации</span><span class="module-status">Запланировано</span></div>
+        <div class="panel admin-module-status">
+          <div class="section-heading"><h2>Состояние модулей</h2><span class="muted">Фактическая готовность</span></div>
+          <div class="module-list">
+            <div class="module-row"><span class="module-dot active"></span><span>Авторизация и профили бизнеса</span><span class="module-status ready">Работает</span></div>
+            <div class="module-row"><span class="module-dot active"></span><span>Реестр источников и сбор публикаций</span><span class="module-status ready">Базовый сбор работает</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>Полнотекстовые редакции НПА и юридически проверенные diff</span><span class="module-status">В разработке</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>ЕИС, закупки и история контрактов</span><span class="module-status">Не подключено</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>Гибридный поиск и AI-анализ</span><span class="module-status">Не подключено</span></div>
+          </div>
         </div>
-      </div>
+      </section>
     </section>
   </main>
 </template>
