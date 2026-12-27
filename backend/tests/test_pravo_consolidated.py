@@ -69,3 +69,37 @@ def test_official_search_query_is_restricted_to_federal_laws_and_number():
     assert query[0]["IDParams"] == [{"Id": 107, "Param": 0}]
     assert query[1] == {"AttrId": 6, "AttrMode": 1, "Words": ["44-ФЗ"]}
     assert query[2]["Words"][0] == 100
+
+
+
+def test_target_document_is_selected_by_official_document_number_not_title(monkeypatch):
+    from app.services import pravo_consolidated as adapter
+
+    monkeypatch.setattr(
+        adapter,
+        "_get_json",
+        lambda client, path, params: {
+            "docs": [
+                {"docpass0number": "223-ФЗ", "docnames": "Заголовок не содержит номер закона", "docstate": "Действует"}
+            ]
+        },
+    )
+    result = adapter._find_target_document(object(), {"number": "223-ФЗ", "law_code": "223_fz"})
+    assert result["docpass0number"] == "223-ФЗ"
+
+
+def test_target_document_does_not_match_by_title_when_official_number_differs(monkeypatch):
+    import pytest
+    from app.services import pravo_consolidated as adapter
+
+    monkeypatch.setattr(
+        adapter,
+        "_get_json",
+        lambda client, path, params: {
+            "docs": [
+                {"docpass0number": "44-ФЗ", "docnames": "223-ФЗ О закупках товаров", "docstate": "Действует"}
+            ]
+        },
+    )
+    with pytest.raises(ValueError):
+        adapter._find_target_document(object(), {"number": "223-ФЗ", "law_code": "223_fz"})
