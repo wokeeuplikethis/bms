@@ -13,6 +13,7 @@ import LegalChangeReviewPanel from "../components/LegalChangeReviewPanel.vue";
 import NotificationCenter from "../components/NotificationCenter.vue";
 import AdminAuditPanel from "../components/AdminAuditPanel.vue";
 import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
+import ApplicabilityRulesPanel from "../components/ApplicabilityRulesPanel.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -23,7 +24,7 @@ const error = ref("");
 const impersonationError = ref("");
 const impersonationBusy = ref(false);
 const showForm = ref(false);
-const adminSection = ref<"overview" | "businesses" | "sources" | "procurement" | "catalog">("overview");
+const adminSection = ref<"overview" | "businesses" | "sources" | "procurement" | "catalog" | "rules">("overview");
 const adminNavCollapsed = ref(false);
 const editingId = ref<string | null>(null);
 
@@ -249,9 +250,11 @@ onMounted(() => {
         <button :class="{ active: adminSection === 'sources' }" @click="adminSection = 'sources'"><span class="admin-nav-icon"><BmsIcon name="file" :size="19" /></span><span class="admin-nav-label">Законодательство</span></button>
         <button :class="{ active: adminSection === 'procurement' }" @click="adminSection = 'procurement'"><span class="admin-nav-icon"><BmsIcon name="orders" :size="19" /></span><span class="admin-nav-label">ЕИС и закупки</span></button>
         <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon"><BmsIcon name="book-open" :size="19" /></span><span class="admin-nav-label">Справочники</span></button>
+        <button :class="{ active: adminSection === 'rules' }" @click="adminSection = 'rules'"><span class="admin-nav-icon"><BmsIcon name="sliders-horizontal" :size="19" /></span><span class="admin-nav-label">Правила</span></button>
       </nav>
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><TerritoryCatalogPanel /><OkvedCatalogImport /><Okpd2CatalogImport /></div>
+      <ApplicabilityRulesPanel v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'rules'" />
       <LegislationPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" :can-sync="true" />
       <LegalChangeReviewPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
       <AdminAuditPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
