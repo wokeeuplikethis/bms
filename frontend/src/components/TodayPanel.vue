@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import type { BusinessSignal } from "../services/api";
+const props=defineProps<{signals:BusinessSignal[];dataStatus:Array<{kind:string;label:string}>;loading:boolean;error:string}>();
+const emit=defineEmits<{openTasks:[]}>();
+const actions=computed(()=>props.signals.filter(s=>s.status==="new"||s.status==="in_progress").sort((a,b)=>b.significance-a.significance).slice(0,5));
+function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Без установленного срока";}
+function verification(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Данные первоисточника":value==="rejected"?"Отклонено":"Требует проверки";}
+function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
+</script>
+<template>
+<section class="owner-section today-panel">
+  <div class="owner-section-heading"><div><p class="eyebrow">РАБОЧИЙ ДЕНЬ</p><h2>Сегодня</h2><p class="muted">До пяти наиболее значимых сигналов и ближайшие сроки по выбранному бизнесу.</p></div><button class="secondary-button" @click="emit('openTasks')">Все задачи и сроки</button></div>
+  <div v-if="dataStatus.length" class="panel today-data-status"><strong>Состояние данных</strong><p v-for="item in dataStatus" :key="item.kind">{{item.label}}</p></div>
+  <div v-if="loading" class="panel muted loading-state">Собираем актуальные сигналы…</div>
+  <p v-else-if="error" class="error">{{error}}</p>
+  <div v-else-if="!actions.length" class="panel today-empty"><strong>Нет активных действий</strong><p class="muted">Новые сигналы появятся после получения и проверки подходящих данных.</p><button class="secondary-button" @click="emit('openTasks')">Открыть задачи</button></div>
+  <div v-else class="today-actions">
+    <article v-for="(signal,index) in actions" :key="signal.id" class="panel today-action">
+      <div class="today-action-top"><span class="today-index">{{index+1}}</span><span class="today-score">Значимость {{signal.significance}}/100</span><span class="today-verification">{{verification(signal.verification_status)}}</span></div>
+      <h3>{{signal.title}}</h3>
+      <div class="today-meta"><span>{{statusLabel(signal.status)}}</span><span>Уверенность {{signal.confidence}}%</span><span v-if="signal.due_at">Срок: {{formatDate(signal.due_at)}}</span></div>
+      <div class="today-explanation"><strong>Что произошло</strong><p>{{signal.what_happened}}</p></div>
+      <div class="today-explanation"><strong>Почему это важно</strong><p>{{signal.why_relevant}}</p></div>
+      <div class="today-action-next"><strong>Что сделать</strong><p>{{signal.recommended_action}}</p></div>
+      <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
+    </article>
+  </div>
+</section>
+</template>
+<style scoped>
+.today-panel{display:grid;gap:14px}
+.today-panel .owner-section-heading{align-items:flex-start}
+.today-panel h2{margin:0;font-size:22px}
+.today-panel .owner-section-heading p:not(.eyebrow){margin:5px 0 0;font-size:12px}
+.today-data-status{padding:14px 16px;border-left:3px solid var(--muted)}
+.today-data-status p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.today-actions{display:grid;gap:10px}
+.today-action{padding:16px;display:grid;gap:10px}
+.today-action-top,.today-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.today-index{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--surface-2);font-size:11px}
+.today-score,.today-verification,.today-meta{font-size:11px;color:var(--muted)}
+.today-action h3{margin:0;font-size:15px;line-height:1.4}
+.today-explanation strong,.today-action-next strong{font-size:11px}
+.today-explanation p,.today-action-next p{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--muted)}
+.today-action-next{padding:10px 12px;border-radius:9px;background:var(--surface-2)}
+.today-action a{font-size:12px;color:var(--text);text-decoration:none}
+.today-empty{padding:20px;display:grid;gap:8px}
+.today-empty p{margin:0;font-size:12px}
+@media(max-width:600px){.today-panel .owner-section-heading{flex-direction:column}.today-panel .owner-section-heading button{width:100%}}
+</style>
