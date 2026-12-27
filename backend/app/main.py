@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import auth, businesses, legislation, okved, procurements, okpd2
+from app.api.routes import auth, businesses, legislation, okved, procurements, okpd2, risks
 from app.services.okved_import import import_bundled_catalog
 from app.services.source_scheduler import start_source_scheduler, stop_source_scheduler
 from app.core.config import settings
@@ -25,6 +25,7 @@ app.include_router(okved.router, prefix="/api/v1")
 app.include_router(legislation.router, prefix="/api/v1")
 app.include_router(procurements.router, prefix="/api/v1")
 app.include_router(okpd2.router, prefix="/api/v1")
+app.include_router(risks.router, prefix="/api/v1")
 
 
 @app.on_event("startup")
