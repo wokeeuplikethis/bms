@@ -47,6 +47,17 @@ def upgrade():
     op.create_foreign_key("fk_legal_document_territory", "legal_documents", "territories", ["territory_code"], ["code"], ondelete="SET NULL")
 
     op.add_column("procurement_profiles", sa.Column("participation_status", sa.String(24), nullable=False, server_default="unknown"))
+    op.execute("""
+        UPDATE legal_documents
+        SET territory_level = 'federal',
+            territory_code = 'RU',
+            procurement_law = CASE
+                WHEN title ILIKE '%44-ФЗ%' THEN '44_fz'
+                WHEN title ILIKE '%223-ФЗ%' THEN '223_fz'
+                ELSE NULL
+            END
+        WHERE raw_metadata ->> 'adapter' = 'actual-pravo-ebpi'
+    """)
 
     op.create_table(
         "applicability_rules",
