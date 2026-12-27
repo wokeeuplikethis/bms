@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { api } from "../services/api";
 import BmsIcon from "./BmsIcon.vue";
 
-const status = ref<{ source: string; source_url: string; counts: Record<string, number> } | null>(null);
+const status = ref<{ source: string; source_url: string; counts: Record<string, number>; last_updated_at?: string | null; automatic_updates?: boolean; update_schedule?: string } | null>(null);
 const loading = ref(false);
 const busy = ref(false);
 const error = ref("");
@@ -42,6 +42,9 @@ onMounted(load);
     <div v-else-if="status" class="territory-catalog-counts">
       <span>Регионы: <strong>{{ status.counts.region || 0 }}</strong></span>
       <span>Муниципалитеты: <strong>{{ status.counts.municipality || 0 }}</strong></span>
+      <span v-if="status.last_updated_at">Обновлено: <strong>{{ new Date(status.last_updated_at).toLocaleString('ru-RU') }}</strong></span>
+      <span v-if="status.automatic_updates">Автообновление: <strong>{{ status.update_schedule || "ежедневно" }}</strong></span>
+      <span v-if="!(status.counts.region || 0) || !(status.counts.municipality || 0)" class="error">Справочник ещё не загружен</span>
       <a :href="status.source_url" target="_blank" rel="noopener noreferrer">Источник Росстата ↗</a>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
