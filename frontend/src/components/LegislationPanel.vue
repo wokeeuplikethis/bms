@@ -51,15 +51,15 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
 }
 function sourceState(source: LawSource) {
-  if (!source.is_enabled && source.last_error) return "Сбор приостановлен";
-  if (!source.is_enabled) return "Ручной источник";
+  if (!source.is_enabled) return source.last_error ? "Подключение приостановлено" : "Ручной источник";
   if (source.last_error) return "Ошибка последней проверки";
   if (source.last_success_at) return "Последняя проверка успешна";
   return "Ожидает первой проверки";
 }
 function sourceStateClass(source: LawSource) {
+  if (!source.is_enabled) return "";
   if (source.last_error) return "failed";
-  if (!source.is_enabled || !source.last_success_at) return "";
+  if (!source.last_success_at) return "";
   return "ok";
 }
 function intervalLabel(minutes: number) {
@@ -109,7 +109,7 @@ onMounted(load);
     <div v-else class="source-grid">
       <article v-for="source in sources" :key="source.id" class="panel source-card">
         <div class="source-top">
-          <span class="source-dot" :class="{ enabled: source.is_enabled, failed: !!source.last_error, ok: !!source.last_success_at && !source.last_error }"></span>
+          <span class="source-dot" :class="{ enabled: source.is_enabled, failed: source.is_enabled && !!source.last_error, ok: source.is_enabled && !!source.last_success_at && !source.last_error }"></span>
           <span class="source-kind">{{ source.content_class === "official_news" ? "ОФИЦИАЛЬНЫЕ НОВОСТИ" : "НОРМАТИВНЫЕ АКТЫ" }}</span>
           <span class="source-state" :class="sourceStateClass(source)">{{ sourceState(source) }}</span>
         </div>
@@ -120,7 +120,11 @@ onMounted(load);
           <div><span>Последняя успешная</span><strong>{{ formatDate(source.last_success_at) }}</strong></div>
           <div><span>Последняя попытка</span><strong>{{ formatDate(source.last_checked_at) }}</strong></div>
         </div>
-        <p v-if="source.last_error" class="source-error">{{ source.last_error }}</p>
+        <p v-if="source.is_enabled && source.last_error" class="source-error">{{ source.last_error }}</p>
+        <details v-else-if="canSync && source.last_error" class="source-diagnostics">
+          <summary>Диагностика последней неудачной попытки</summary>
+          <p>{{ source.last_error }}</p>
+        </details>
         <a :href="source.website_url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
       </article>
     </div>
@@ -131,7 +135,7 @@ onMounted(load);
     </div>
     <div v-if="!loading && !documents.length" class="panel empty-documents">
       <strong>Пока нет полученных публикаций</strong>
-      <p class="muted">Пока нет сохранённых записей. Пока нет сохранённых публикаций. Банк России подключён как рабочий RSS-источник; остальные ленты приостановлены после проверки: ФНС вернула пустой канал, портал правовой информации не ответил из Railway, RSS Минфина вернул HTTP 404.</p>
+      <p class="muted">Автоматический сбор нормативных актов и отраслевых источников ещё настраивается. Общие новости ведомств не считаются персональными изменениями для бизнеса.</p>
     </div>
     <div v-else class="document-list">
       <article v-for="document in documents" :key="document.id" class="panel document-card">
@@ -179,6 +183,9 @@ onMounted(load);
 .source-meta>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:11px; }
 .source-meta span { color:var(--muted); }
 .source-meta strong { text-align:right; font-size:11px; font-weight:550; }
+.source-diagnostics { margin:0 0 12px; color:var(--muted); font-size:11px; }
+.source-diagnostics summary { cursor:pointer; }
+.source-diagnostics p { margin:7px 0 0; padding:9px 10px; border-radius:8px; background:#e16f6f12; color:#e88a8a; line-height:1.45; overflow-wrap:anywhere; }
 .source-error { padding:9px 10px; margin:0 0 12px; border-radius:8px; background:#e16f6f12; color:#e88a8a; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
 .source-card a,.document-card h3 a { color:inherit; text-decoration:none; }
 .source-card a { font-size:12px; }
