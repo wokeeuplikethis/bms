@@ -99,3 +99,10 @@
   .module-row{gap:9px}
   .module-row>span:nth-child(2){flex:1;min-width:0}
 }
+
+
+/* Official territory reference search results in the business profile */
+.territory-options{display:grid;gap:4px;max-height:180px;overflow:auto;margin-top:6px;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.territory-option{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left;font:inherit;font-size:12px;cursor:pointer}
+.territory-option:hover{background:var(--surface-2)}
+.territory-option span{color:var(--muted);font-size:10px}
