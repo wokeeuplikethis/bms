@@ -48,6 +48,28 @@ async function syncNow() {
   }
 }
 
+async function toggleSource(source: LawSource) {
+  error.value = "";
+  syncMessage.value = "";
+  try {
+    await api.updateLawSource(source.id, { is_enabled: !source.is_enabled });
+    syncMessage.value = source.is_enabled ? "Автопроверка источника приостановлена." : "Источник включён. Первая проверка запланирована.";
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Не удалось изменить источник";
+  }
+}
+async function changeInterval(source: LawSource, event: Event) {
+  const value = Number((event.target as HTMLSelectElement).value);
+  if (!Number.isInteger(value) || value < 30) return;
+  error.value = "";
+  try {
+    await api.updateLawSource(source.id, { polling_interval_minutes: value });
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Не удалось изменить расписание";
+  }
+}
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
 }
@@ -132,6 +154,14 @@ onMounted(load);
           <summary>Диагностика последней неудачной попытки</summary>
           <p>{{ source.last_error }}</p>
         </details>
+        <div v-if="canSync && ['rss', 'html', 'pravo_consolidated'].includes(source.access_mode)" class="source-controls">
+          <label>Интервал
+            <select :value="source.polling_interval_minutes" @change="changeInterval(source, $event)">
+              <option :value="60">1 час</option><option :value="180">3 часа</option><option :value="360">6 часов</option><option :value="720">12 часов</option><option :value="1440">24 часа</option>
+            </select>
+          </label>
+          <button class="secondary-button compact" type="button" @click="toggleSource(source)">{{ source.is_enabled ? "Приостановить" : "Включить" }}</button>
+        </div>
         <a :href="source.website_url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
       </article>
     </div>
@@ -223,4 +253,8 @@ onMounted(load);
   .how-steps { grid-template-columns:1fr; gap:12px; }
   .how-it-works { padding:16px; }
 }
+
+<style scoped>
+.source-controls{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:12px 0}.source-controls label{display:grid;gap:5px;font-size:10px;color:var(--muted)}.source-controls select{min-width:105px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:7px 9px;font:inherit;font-size:11px}
+</style>
 </style>
