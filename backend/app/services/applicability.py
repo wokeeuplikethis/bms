@@ -185,6 +185,21 @@ def evaluate_document_applicability(
     for rule in rules:
         if not getattr(rule, "is_active", True):
             continue
+
+        # First establish that the document is about this rule. Missing profile
+        # fields must not make unrelated documents look applicable.
+        excluded = [_normalize(term) for term in (getattr(rule, "exclude_terms", []) or [])]
+        if any(term and term in text for term in excluded):
+            continue
+        include = [_normalize(term) for term in (getattr(rule, "include_terms", []) or [])]
+        matched_terms = [term for term in include if term and term in text]
+        topic = getattr(rule, "topic", None)
+        topic_match = bool(topic and _normalize(topic) in topics)
+        if include and not matched_terms and not topic_match:
+            continue
+        if not include and not topic_match:
+            continue
+
         conditions = getattr(rule, "conditions", {}) or {}
         rule_matches = True
         rule_missing = []
@@ -242,19 +257,7 @@ def evaluate_document_applicability(
         if rule_missing:
             missing.update(rule_missing)
             continue
-        excluded = [_normalize(term) for term in (getattr(rule, "exclude_terms", []) or [])]
-        if any(term and term in text for term in excluded):
-            continue
-        include = [_normalize(term) for term in (getattr(rule, "include_terms", []) or [])]
-        matched_terms = [term for term in include if term and term in text]
-        topic = getattr(rule, "topic", None)
-        topic_match = bool(topic and _normalize(topic) in topics)
-        if include and not matched_terms and not topic_match:
-            missing.update(rule_missing)
-            continue
-        if not include and not topic_match:
-            missing.update(rule_missing)
-            continue
+
         matched_rules.append({
             "slug": getattr(rule, "slug", ""),
             "version": int(getattr(rule, "version", 1)),
@@ -265,7 +268,6 @@ def evaluate_document_applicability(
             "matched_conditions": matched_conditions,
         })
         total_score += int(getattr(rule, "weight", 50))
-        missing.update(rule_missing)
 
     status = "insufficient_data" if not matched_rules and missing else (
         "not_relevant" if not matched_rules else ("possible" if missing or total_score < 60 else "relevant")
