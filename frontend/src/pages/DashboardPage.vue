@@ -170,7 +170,7 @@ onMounted(() => {
 
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating" class="section-block"><OkvedCatalogImport /></div>
-      <LegislationPanel v-if="user" />
+      <LegislationPanel v-if="user" :can-sync="user.role === 'admin' && !user.is_impersonating" />
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
@@ -279,7 +279,7 @@ onMounted(() => {
         </div>
         <div class="module-list">
           <div class="module-row"><span class="module-dot active"></span><span>Профили бизнеса</span><span class="module-status ready">Работает</span></div>
-          <div class="module-row"><span class="module-dot"></span><span>Мониторинг законодательства</span><span class="module-status">Следующий этап</span></div>
+          <div class="module-row"><span class="module-dot active"></span><span>Мониторинг источников</span><span class="module-status ready">Первый этап работает</span></div>
           <div class="module-row"><span class="module-dot"></span><span>Анализ изменений и рекомендации</span><span class="module-status">Запланировано</span></div>
         </div>
       </div>
