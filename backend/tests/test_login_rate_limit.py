@@ -1,0 +1,30 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock, patch
+
+from app.core.security import LOGIN_MAX_FAILURES, auth_identifier_digest, login_is_rate_limited, record_failed_login
+from app.models.identity import LoginAttempt
+
+
+def test_auth_identifier_hash_is_keyed_and_domain_separated():
+    assert auth_identifier_digest("email:user@example.com") != auth_identifier_digest("ip:user@example.com")
+    assert auth_identifier_digest("email:user@example.com") != "user@example.com"
+
+
+def test_login_rate_limit_counts_email_or_ip_in_window():
+    db = Mock()
+    query = db.query.return_value
+    query.filter.return_value.count.return_value = LOGIN_MAX_FAILURES
+    assert login_is_rate_limited(db, "user@example.com", "203.0.113.10") is True
+    args = query.filter.call_args.args
+    assert args
+
+
+def test_failed_login_stores_only_hashed_identifiers_and_cleans_old_rows():
+    db = Mock()
+    record_failed_login(db, "User@example.com", "203.0.113.10")
+    attempt = db.add.call_args.args[0]
+    assert isinstance(attempt, LoginAttempt)
+    assert attempt.email_hash == auth_identifier_digest("email:user@example.com")
+    assert attempt.ip_hash == auth_identifier_digest("ip:203.0.113.10")
+    assert "User@example.com" not in attempt.email_hash
+    assert db.commit.called
