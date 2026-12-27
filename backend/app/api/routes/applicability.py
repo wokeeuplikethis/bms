@@ -103,6 +103,7 @@ def update_applicability_rule(rule_id: UUID, payload: ApplicabilityRulePayload, 
     for key, value in payload.model_dump().items():
         setattr(rule, key, value)
     rule.version += 1
+    db.flush()
     recalculate_applicability(db)
     record_admin_audit(db, user.id, "applicability_rule.updated", "applicability_rule", str(rule.id), {"before": before, "after": payload.model_dump(), "version": rule.version})
     db.commit()
