@@ -339,6 +339,9 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                         published_at=None,
                         content_hash=hashlib.sha256(document_hash.encode("utf-8")).hexdigest(),
                         raw_metadata={},
+                        territory_level="federal",
+                        territory_code="RU",
+                        procurement_law="44_fz" if target["number"] == "44-ФЗ" else "223_fz",
                     )
                     db.add(document)
                     db.flush()
@@ -417,6 +420,9 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                 )[:5000]
                 document.document_url = f"http://actual.pravo.gov.ru/content/content.html#hash={document_hash}"
                 document.document_type = "normative_base_text"
+                document.territory_level = "federal"
+                document.territory_code = "RU"
+                document.procurement_law = "44_fz" if target["number"] == "44-ФЗ" else "223_fz"
                 document.legal_status = map_official_status(metadata.get("docstate"))
                 document.content_hash = current["content_hash"]
                 document.raw_metadata = {
