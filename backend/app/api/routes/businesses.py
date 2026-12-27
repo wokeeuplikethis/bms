@@ -5,7 +5,7 @@ from app.api.deps import get_current_user, require_csrf
 from app.core.database import get_db
 from app.models.business import Business
 from app.models.procurement import ProcurementProfile
-from app.models.okpd2 import Okpd2Code
+from app.models.okpd2 import Okpd2Code, Okpd2CatalogMeta
 from app.models.identity import User
 from app.schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
 from app.schemas.procurement import ProcurementProfilePayload, ProcurementProfileResponse
@@ -94,8 +94,10 @@ def save_procurement_profile(
     profile = db.query(ProcurementProfile).filter(
         ProcurementProfile.business_id == business.id
     ).first()
+    catalog_meta = db.get(Okpd2CatalogMeta, 1)
+    is_supplement_only = bool(catalog_meta and catalog_meta.source_version and catalog_meta.source_version.startswith("ТЗВ-"))
     active_catalog = {row[0] for row in db.query(Okpd2Code.code).filter(Okpd2Code.is_active.is_(True)).all()}
-    if active_catalog:
+    if active_catalog and not is_supplement_only:
         unknown_codes = sorted(set(payload.okpd2_codes) - active_catalog)
         if unknown_codes:
             raise HTTPException(status_code=422, detail="В профиле указаны коды ОКПД2, отсутствующие в актуальном каталоге: " + ", ".join(unknown_codes[:10]))
