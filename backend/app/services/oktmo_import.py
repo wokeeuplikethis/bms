@@ -4,7 +4,7 @@ import csv
 import hashlib
 import io
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -245,6 +245,28 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
         ).hexdigest(),
     }
 
+
+
+def import_bundled_territory_catalog(db: Session) -> dict:
+    from pathlib import Path
+
+    catalog_path = Path(__file__).resolve().parents[2] / "data" / "oktmo.csv"
+    if not catalog_path.is_file():
+        raise ValueError("Проверенная версия ОКТМО ещё не включена в сборку приложения")
+    with catalog_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter=";")
+        required = {"code", "name", "region_code", "region_name"}
+        if not required.issubset(set(reader.fieldnames or [])):
+            raise ValueError("Локальный справочник ОКТМО имеет неизвестный формат")
+        rows = [{
+            "code": row["code"],
+            "name": row["name"],
+            "region_code": row["region_code"],
+            "region_name": row["region_name"],
+        } for row in reader]
+    return import_oktmo_rows(
+        db, rows, "https://rosstat.gov.ru/opendata/7708234640-oktmo",
+    )
 
 def _get_rosstat_resource(client: httpx.Client, url: str) -> httpx.Response:
     current = url
