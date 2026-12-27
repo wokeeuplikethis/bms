@@ -38,7 +38,7 @@ const topics = [
       </div>
       <div class="owner-business-action">
         <span class="owner-status-dot"></span>
-        <span>Профиль используется для отбора изменений</span>
+        <span>Профиль сохранён</span>
       </div>
       <div class="owner-okved">
         <OkvedEditor :business-id="business.id" />
@@ -51,7 +51,7 @@ const topics = [
           <p class="eyebrow">ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
           <h2>Что изменилось для вашего бизнеса</h2>
         </div>
-        <span class="owner-count">0 подтверждённых изменений</span>
+        <span class="owner-count">Персональная выдача настраивается</span>
       </div>
       <div class="panel owner-empty">
         <div class="owner-empty-icon">⌕</div>
