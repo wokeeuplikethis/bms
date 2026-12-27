@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -49,6 +50,48 @@ def list_documents(
         document_type=document.document_type, legal_status=document.legal_status,
         published_at=document.published_at, first_seen_at=document.first_seen_at,
     ) for document, source_name in rows]
+
+
+class LawSourceUpdatePayload(BaseModel):
+    is_enabled: bool | None = None
+    polling_interval_minutes: int | None = Field(default=None, ge=30, le=10080)
+
+
+@router.patch("/admin/sources/{source_id}")
+def update_law_source(
+    source_id: UUID,
+    payload: LawSourceUpdatePayload,
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    source = db.query(LawSource).filter(LawSource.id == source_id).first()
+    if source is None:
+        raise HTTPException(status_code=404, detail="Law source not found")
+    values = payload.model_dump(exclude_unset=True)
+    if values.get("is_enabled") is True and source.access_mode not in {"rss", "html", "pravo_consolidated"}:
+        raise HTTPException(
+            status_code=422,
+            detail="Для этого источника ещё не настроен автоматический коннектор.",
+        )
+    was_enabled = source.is_enabled
+    for key, value in values.items():
+        setattr(source, key, value)
+    if not was_enabled and source.is_enabled:
+        source.last_checked_at = None
+        source.last_error = None
+    db.commit()
+    db.refresh(source)
+    return {
+        "id": str(source.id),
+        "slug": source.slug,
+        "is_enabled": source.is_enabled,
+        "polling_interval_minutes": source.polling_interval_minutes,
+        "last_checked_at": source.last_checked_at,
+        "last_success_at": source.last_success_at,
+        "last_error": source.last_error,
+    }
 
 
 @router.post("/sync", response_model=SourceSyncResponse)
