@@ -63,7 +63,7 @@ jobs:
           npm run build
       - name: Commit catalog only when Rosstat publishes a new version
         run: |
-          if git diff --quiet -- backend/data/okved.csv backend/data/okved-source.json; then
+          if [ -z "$(git status --porcelain --untracked-files=all -- backend/data/okved.csv backend/data/okved-source.json)" ]; then
             echo "No catalog changes; no commit or deployment required."
             exit 0
           fi
