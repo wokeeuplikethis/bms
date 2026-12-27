@@ -20,3 +20,21 @@ def test_parse_okpd2_csv_rejects_empty_or_unknown():
 def test_parent_code_uses_hierarchical_prefix():
     assert _parent("01.11.11.111") == "01.11.11"
     assert _parent("01") is None
+
+
+def test_parse_okpd2_xlsx_supplement():
+    from io import BytesIO
+    from openpyxl import Workbook
+    from app.services.okpd2_import import parse_okpd2_xlsx
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Код ОКПД2", "Наименование"])
+    sheet.append(["01.11", "Культуры зерновые"])
+    sheet.append(["01.11.1", "Пшеница"])
+    buffer = BytesIO()
+    workbook.save(buffer)
+    assert parse_okpd2_xlsx(buffer.getvalue()) == [
+        ("01.11", "Культуры зерновые"),
+        ("01.11.1", "Пшеница"),
+    ]
