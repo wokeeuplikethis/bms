@@ -5,7 +5,7 @@ from app.api.deps import get_current_session, get_current_user, require_csrf
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
-    create_session, digest, hash_password, login_is_rate_limited,
+    LOGIN_WINDOW_MINUTES, create_session, digest, hash_password, login_is_rate_limited,
     record_failed_login, verify_password,
 )
 from app.models.identity import User, UserSession
@@ -45,7 +45,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many login attempts. Try again in 15 minutes.",
-            headers={"Retry-After": str(LOGIN_WINDOW_SECONDS)},
+            headers={"Retry-After": str(LOGIN_WINDOW_MINUTES * 60)},
         )
 
     user = db.query(User).filter(User.email == email).first()
