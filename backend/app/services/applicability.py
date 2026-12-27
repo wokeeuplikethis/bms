@@ -302,3 +302,52 @@ def persist_applicability_result(db, business_id, document_id, result: dict, rul
     row.missing_fields = result["missing_fields"]
     row.rule_version = rule_version
     row.evaluated_at = datetime.now(timezone.utc)
+
+
+
+def recalculate_applicability(db, *, business_ids=None, document_ids=None) -> dict:
+    """Re-evaluate persisted results after a profile, rule or document classification changes."""
+    from app.models.business import Business, BusinessOkved
+    from app.models.legislation import LegalDocument
+    from app.models.procurement import ProcurementProfile
+    from app.models.applicability import ApplicabilityRule
+
+    businesses_query = db.query(Business)
+    if business_ids is not None:
+        businesses_query = businesses_query.filter(Business.id.in_(list(business_ids)))
+    businesses = businesses_query.all()
+
+    documents_query = db.query(LegalDocument).filter(
+        LegalDocument.document_type != "normative_base_text"
+    )
+    if document_ids is not None:
+        documents_query = documents_query.filter(LegalDocument.id.in_(list(document_ids)))
+    documents = documents_query.all()
+    rules = db.query(ApplicabilityRule).filter(ApplicabilityRule.is_active.is_(True)).all()
+    rule_version = max((int(rule.version or 1) for rule in rules), default=1)
+
+    evaluated = 0
+    for business in businesses:
+        okved_codes = [
+            row[0] for row in db.query(BusinessOkved.okved_code)
+            .filter(BusinessOkved.business_id == business.id).all()
+        ]
+        procurement_profile = db.query(ProcurementProfile).filter(
+            ProcurementProfile.business_id == business.id
+        ).first()
+        for document in documents:
+            result = evaluate_document_applicability(
+                business,
+                document,
+                rules,
+                okved_codes=okved_codes,
+                procurement_profile=procurement_profile,
+            )
+            persist_applicability_result(db, business.id, document.id, result, rule_version)
+            evaluated += 1
+    return {
+        "businesses_evaluated": len(businesses),
+        "documents_evaluated": len(documents),
+        "results_updated": evaluated,
+        "rule_version": rule_version,
+    }
