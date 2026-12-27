@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections import Counter
 from datetime import date, timedelta
 from uuid import UUID
 from difflib import SequenceMatcher
@@ -113,10 +114,12 @@ def diff_legal_sections(previous: list[dict], current: list[dict]) -> list[dict]
     new_unmatched = [(path, new[path]) for path in sorted(new.keys() - old.keys())]
     new_tokens = []
     token_index: dict[str, set[int]] = {}
+    token_frequency: Counter[str] = Counter()
     for index, (_, item) in enumerate(new_unmatched):
         normalized = re.sub(r"\s+", " ", str(item.get("content") or "")).casefold()
         tokens = set(re.findall(r"[0-9a-zа-яё]{4,}", normalized))
         new_tokens.append((normalized, tokens))
+        token_frequency.update(tokens)
         for token in tokens:
             token_index.setdefault(token, set()).add(index)
 
@@ -127,7 +130,8 @@ def diff_legal_sections(previous: list[dict], current: list[dict]) -> list[dict]
         if len(before) < 40 or not before_tokens:
             continue
         candidate_indexes: set[int] = set()
-        for token in before_tokens:
+        rare_tokens = sorted(before_tokens, key=lambda token: token_frequency.get(token, 0))[:12]
+        for token in rare_tokens:
             candidate_indexes.update(token_index.get(token, set()))
         for new_index in candidate_indexes:
             after, after_tokens = new_tokens[new_index]
