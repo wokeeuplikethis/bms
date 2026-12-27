@@ -53,9 +53,20 @@ def _condition_match(key: str, expected, profile: dict) -> tuple[bool | None, st
         field = "участие в закупках"
         matched = value in allowed if value and value != "unknown" else None
     elif key == "procurement_laws":
+        participation = profile.get("procurement_participation")
         value = profile.get("procurement_law")
-        field = "выбранный закон о закупках"
-        matched = bool(set(allowed) & ({"44_fz", "223_fz"} if value == "both" else {value})) if value else None
+        if participation in {None, "", "unknown"}:
+            matched = None
+            field = "участие в закупках"
+        elif participation not in {"planning", "participating"}:
+            matched = False
+            field = "участие в закупках"
+        elif not value:
+            matched = None
+            field = "выбранный закон о закупках"
+        else:
+            field = "выбранный закон о закупках"
+            matched = bool(set(allowed) & ({"44_fz", "223_fz"} if value == "both" else {value}))
     elif key == "region_codes":
         value = profile.get("region_code")
         field = "регион"
