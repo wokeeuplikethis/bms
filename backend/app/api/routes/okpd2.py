@@ -6,7 +6,7 @@ from app.api.deps import get_current_user, require_csrf
 from app.core.database import get_db
 from app.models.identity import User
 from app.models.okpd2 import Okpd2Code
-from app.services.okpd2_import import catalog_metadata, import_okpd2_csv
+from app.services.okpd2_import import catalog_metadata, import_okpd2_csv, import_okpd2_xlsx_supplement
 
 router = APIRouter(prefix="/okpd2", tags=["OKPD2"])
 MAX_CATALOG_BYTES = 5 * 1024 * 1024
@@ -57,7 +57,11 @@ async def upload_okpd2_catalog(
     if not raw or len(raw) > MAX_CATALOG_BYTES:
         raise HTTPException(status_code=413, detail="Файл пуст или превышает 5 МБ")
     try:
-        imported = import_okpd2_csv(db, raw)
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if content_type == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+            imported = import_okpd2_xlsx_supplement(db, raw)
+        else:
+            imported = import_okpd2_csv(db, raw)
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
