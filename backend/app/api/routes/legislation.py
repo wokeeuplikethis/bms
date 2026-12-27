@@ -73,6 +73,8 @@ def list_business_feed(
     ]
     rows = db.query(LegalDocument, LawSource.name).join(
         LawSource, LegalDocument.source_id == LawSource.id
+    ).filter(
+        LegalDocument.document_type != "normative_base_text"
     ).order_by(
         LegalDocument.published_at.desc().nullslast(),
         LegalDocument.first_seen_at.desc(),
