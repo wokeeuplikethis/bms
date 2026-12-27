@@ -31,7 +31,9 @@ function search() {
   const sequence = ++searchSequence;
   loading.value = false;
   const value = query.value.trim();
-  if (value.length < 2 || !loaded.value) { results.value = []; return; }
+  // Catalog search is independent from loading the saved business profile.
+  // Keep suggestions available even if the profile read is slow or temporarily fails.
+  if (value.length < 2) { results.value = []; return; }
   timer = setTimeout(async () => {
     loading.value = true;
     try {
@@ -93,7 +95,7 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer); searchSequence++; });
     </div>
     <p v-else-if="loaded" class="muted okved-empty">Добавьте основной и дополнительные коды деятельности.</p>
     <label class="okved-search-label">Найти код или название
-      <input v-model="query" :disabled="!loaded || saving" placeholder="Например, 62.01 или разработка ПО" @input="search" />
+      <input v-model="query" :disabled="saving" placeholder="Например, 62.01 или разработка ПО" @input="search" />
     </label>
     <div v-if="loading" class="muted okved-feedback">Поиск…</div>
     <div v-else-if="results.length" class="okved-results">
