@@ -49,7 +49,7 @@ export interface OkvedCatalogStatus {
 }
 export interface LawSource {
   id: string; slug: string; name: string; owner: string; source_type: string;
-  content_class: string; access_mode: string; website_url: string; is_enabled: boolean;
+  content_class: string; access_mode: string; website_url: string; default_territory_level: "unknown"|"federal"|"region"|"municipality"; default_territory_code: string|null; is_enabled: boolean;
   polling_interval_minutes: number; last_checked_at: string | null; last_success_at: string | null; last_error: string | null;
 }
 export interface LegalDocument {
@@ -152,7 +152,7 @@ export const api = {
     return response.json() as Promise<{ imported: number; total: number }>;
   },
   legislationSources: () => request<LawSource[]>("/legislation/sources"),
-  updateLawSource: (id:string,payload:{is_enabled?:boolean;polling_interval_minutes?:number}) => request<{id:string;is_enabled:boolean;polling_interval_minutes:number}>(`/legislation/admin/sources/${id}`,{method:"PATCH",body:JSON.stringify(payload)}),
+  updateLawSource: (id:string,payload:{is_enabled?:boolean;polling_interval_minutes?:number;default_territory_level?:"unknown"|"federal"|"region"|"municipality";default_territory_code?:string|null}) => request<{id:string;is_enabled:boolean;polling_interval_minutes:number;default_territory_level:string;default_territory_code:string|null}>(`/legislation/admin/sources/${id}`,{method:"PATCH",body:JSON.stringify(payload)}),
   legalDocuments: () => request<LegalDocument[]>("/legislation/documents"),
   businessFeed: (businessId:string) => request<BusinessFeedItem[]>(`/legislation/business-feed/${businessId}`),
   procurementProfile: (businessId:string) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`),
