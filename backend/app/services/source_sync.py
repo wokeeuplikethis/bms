@@ -31,7 +31,7 @@ class _VetisListingParser(HTMLParser):
         if tag.lower() == "a":
             attrs_map = dict(attrs)
             href = attrs_map.get("href", "")
-            if re.fullmatch(r"/vetrf/news/\\d+\\.html", href):
+            if re.fullmatch(r"/vetrf/news/\d+\.html", href):
                 self.current_href = href
                 self.current_text = []
 
@@ -43,7 +43,7 @@ class _VetisListingParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag.lower() == "a" and self.current_href:
-            title = re.sub(r"\\s+", " ", " ".join(self.current_text)).strip()
+            title = re.sub(r"\s+", " ", " ".join(self.current_text)).strip()
             if title and title.lower() not in {"подробнее", "печать"}:
                 self.items.append((self.current_href, title))
             self.current_href = None
@@ -70,7 +70,7 @@ class _VetisArticleParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag.lower() in {"h1", "h2", "h3", "h4", "p", "li"} and self.capture:
-            value = re.sub(r"\\s+", " ", " ".join(self.current)).strip()
+            value = re.sub(r"\s+", " ", " ".join(self.current)).strip()
             if value:
                 self.blocks.append(value)
             self.capture = False
@@ -113,7 +113,7 @@ def parse_vetis_article(payload: str) -> dict:
         "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
     }
     published_at = None
-    match = re.search(r"(\\d{1,2})\\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\\s+(\\d{4})", payload, re.IGNORECASE)
+    match = re.search(r"(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+(\d{4})", payload, re.IGNORECASE)
     if match:
         try:
             published_at = datetime(int(match.group(3)), month_names[match.group(2).lower()], int(match.group(1)), tzinfo=timezone.utc)
