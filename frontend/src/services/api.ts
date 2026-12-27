@@ -35,6 +35,7 @@ export interface LegalDocument {
 }
 export interface SourceSyncResult { source: string; status: string; items_seen?: number; items_created?: number; items_updated?: number; error?: string; }
 export interface BusinessFeedItem extends LegalDocument { category: string; relevance_level: "high" | "medium"; relevance_reason: string; }
+export interface ProcurementProfile { business_id:string; okpd2_codes:string[]; procurement_law:"44_fz"|"223_fz"|"both"; min_amount:number|null; max_amount:number|null; experience_years:number|null; }
 export type BusinessPayload = Omit<Business, "id">;
 export const api = {
   me: () => request<User>("/auth/me"),
@@ -80,5 +81,8 @@ export const api = {
   legislationSources: () => request<LawSource[]>("/legislation/sources"),
   legalDocuments: () => request<LegalDocument[]>("/legislation/documents"),
   businessFeed: (businessId:string) => request<BusinessFeedItem[]>(`/legislation/business-feed/${businessId}`),
+  procurementProfile: (businessId:string) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`),
+  saveProcurementProfile: (businessId:string,payload:Omit<ProcurementProfile,"business_id">) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`,{method:"PUT",body:JSON.stringify(payload)}),
+  searchBusinessLaw: (businessId:string,q:string) => request<BusinessFeedItem[]>(`/legislation/business-search/${businessId}?q=${encodeURIComponent(q)}`),
   syncLegislation: () => request<{results:SourceSyncResult[]}>("/legislation/sync",{method:"POST"}),
 };
