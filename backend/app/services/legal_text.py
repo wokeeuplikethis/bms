@@ -90,29 +90,11 @@ def split_legal_text(text: str) -> list[dict]:
 
 
 def diff_legal_sections(previous: list[dict], current: list[dict]) -> list[dict]:
-    """Compare two structural snapshots. Results are mechanical diffs, not legal conclusions."""
+    """Compare snapshots and identify likely moved fragments; never label a move as a repeal/addition."""
     old = {item["section_path"]: item for item in previous}
     new = {item["section_path"]: item for item in current}
     changes: list[dict] = []
 
-    for section_path in sorted(new.keys() - old.keys()):
-        item = new[section_path]
-        changes.append({
-            "section_path": section_path,
-            "change_type": "added",
-            "before_text": None,
-            "after_text": item["content"],
-            "summary": f"Добавлена новая структурная единица: {section_path}.",
-        })
-    for section_path in sorted(old.keys() - new.keys()):
-        item = old[section_path]
-        changes.append({
-            "section_path": section_path,
-            "change_type": "repealed",
-            "before_text": item["content"],
-            "after_text": None,
-            "summary": f"Структурная единица отсутствует в новой редакции: {section_path}. Требуется юридическая проверка отмены.",
-        })
     for section_path in sorted(old.keys() & new.keys()):
         before = old[section_path]["content"].strip()
         after = new[section_path]["content"].strip()
@@ -125,6 +107,82 @@ def diff_legal_sections(previous: list[dict], current: list[dict]) -> list[dict]
             "before_text": before,
             "after_text": after,
             "summary": f"Изменён текст структурной единицы {section_path} (сходство редакций: {similarity:.0%}).",
+        })
+
+    old_unmatched = [(path, old[path]) for path in sorted(old.keys() - new.keys())]
+    new_unmatched = [(path, new[path]) for path in sorted(new.keys() - old.keys())]
+    new_tokens = []
+    token_index: dict[str, set[int]] = {}
+    for index, (_, item) in enumerate(new_unmatched):
+        normalized = re.sub(r"\s+", " ", str(item.get("content") or "")).casefold()
+        tokens = set(re.findall(r"[0-9a-zа-яё]{4,}", normalized))
+        new_tokens.append((normalized, tokens))
+        for token in tokens:
+            token_index.setdefault(token, set()).add(index)
+
+    candidates: list[tuple[float, int, int]] = []
+    for old_index, (_, item) in enumerate(old_unmatched):
+        before = re.sub(r"\s+", " ", str(item.get("content") or "")).casefold()
+        before_tokens = set(re.findall(r"[0-9a-zа-яё]{4,}", before))
+        if len(before) < 40 or not before_tokens:
+            continue
+        candidate_indexes: set[int] = set()
+        for token in before_tokens:
+            candidate_indexes.update(token_index.get(token, set()))
+        for new_index in candidate_indexes:
+            after, after_tokens = new_tokens[new_index]
+            if len(after) < 40 or not after_tokens:
+                continue
+            length_ratio = min(len(before), len(after)) / max(len(before), len(after))
+            if length_ratio < 0.62:
+                continue
+            overlap = len(before_tokens & after_tokens) / max(1, min(len(before_tokens), len(after_tokens)))
+            if overlap < 0.62:
+                continue
+            matcher = SequenceMatcher(a=before, b=after, autojunk=False)
+            if matcher.quick_ratio() < 0.80:
+                continue
+            similarity = matcher.ratio()
+            if similarity >= 0.82:
+                candidates.append((similarity, old_index, new_index))
+
+    used_old: set[int] = set()
+    used_new: set[int] = set()
+    for similarity, old_index, new_index in sorted(candidates, reverse=True):
+        if old_index in used_old or new_index in used_new:
+            continue
+        old_path, old_item = old_unmatched[old_index]
+        new_path, new_item = new_unmatched[new_index]
+        changes.append({
+            "section_path": new_path,
+            "previous_section_path": old_path,
+            "change_type": "moved",
+            "before_text": str(old_item.get("content") or "").strip(),
+            "after_text": str(new_item.get("content") or "").strip(),
+            "summary": f"Похожее положение перенесено или перенумеровано: {old_path} → {new_path} (сходство текста: {similarity:.0%}). Требуется юридическая проверка.",
+        })
+        used_old.add(old_index)
+        used_new.add(new_index)
+
+    for index, (section_path, item) in enumerate(old_unmatched):
+        if index in used_old:
+            continue
+        changes.append({
+            "section_path": section_path,
+            "change_type": "repealed",
+            "before_text": item["content"],
+            "after_text": None,
+            "summary": f"Структурная единица отсутствует в новой редакции: {section_path}. Возможен перенос или отмена; требуется юридическая проверка.",
+        })
+    for index, (section_path, item) in enumerate(new_unmatched):
+        if index in used_new:
+            continue
+        changes.append({
+            "section_path": section_path,
+            "change_type": "added",
+            "before_text": None,
+            "after_text": item["content"],
+            "summary": f"Добавлена новая структурная единица: {section_path}. Требуется юридическая проверка.",
         })
     return changes
 
