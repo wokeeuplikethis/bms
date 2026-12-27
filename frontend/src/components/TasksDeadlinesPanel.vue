@@ -24,9 +24,10 @@ const calendarCells=computed(()=>{
   return Array.from({length:count},(_,index)=>{
     const date=new Date(year,month,index-offset+1);
     const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-    return {key,day:date.getDate(),inMonth:date.getMonth()===month,items:props.signals.filter(signal=>signal.due_at&&signal.due_at.slice(0,10)===key&&signal.status!=="not_relevant")};
+    return {key,day:date.getDate(),inMonth:date.getMonth()===month,items:props.signals.filter(signal=>signal.due_at&&localDateKey(signal.due_at)===key&&signal.status!=="not_relevant")};
   });
 });
+function localDateKey(value:string){const date=new Date(value);return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");}
 function shiftMonth(delta:number){calendarMonth.value=new Date(calendarMonth.value.getFullYear(),calendarMonth.value.getMonth()+delta,1);}
 const filtered=computed(()=>props.signals.filter(s=>filter.value==="all"||s.status===filter.value));
 watch(()=>props.businessId,()=>{filter.value="all";});
