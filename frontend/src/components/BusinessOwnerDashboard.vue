@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
+import Okpd2Editor from "./Okpd2Editor.vue";
 import BmsIcon from "./BmsIcon.vue";
 import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type LegalChangeItem, type ProcurementProfile, type ProcurementFeed } from "../services/api";
 
@@ -35,7 +36,6 @@ const emptyProfile = (): ProcurementProfile => ({
   experience_years: null,
 });
 const procurement = ref<ProcurementProfile>(emptyProfile());
-const okpd2Text = ref("");
 const minAmountText = ref("");
 const maxAmountText = ref("");
 const experienceText = ref("");
@@ -90,7 +90,6 @@ async function loadProcurementProfile() {
   profileError.value = "";
   try {
     procurement.value = await api.procurementProfile(props.business.id);
-    okpd2Text.value = procurement.value.okpd2_codes.join(", ");
     minAmountText.value = procurement.value.min_amount?.toString() ?? "";
     maxAmountText.value = procurement.value.max_amount?.toString() ?? "";
     experienceText.value = procurement.value.experience_years?.toString() ?? "";
@@ -120,11 +119,7 @@ async function saveProcurementProfile() {
     profileError.value = "Опыт укажите целым числом от 0 до 80 лет.";
     return;
   }
-  const codes = [...new Set(okpd2Text.value.split(/[;,\s]+/).map((code) => code.trim()).filter(Boolean))];
-  if (codes.some((code) => code.length > 24)) {
-    profileError.value = "Проверьте формат кодов ОКПД2.";
-    return;
-  }
+  const codes = [...new Set(procurement.value.okpd2_codes.map((code) => code.trim()).filter(Boolean))];
   profileSaving.value = true;
   try {
     procurement.value = await api.saveProcurementProfile(props.business.id, {
@@ -371,10 +366,10 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
       <div class="panel owner-profile-form">
         <div v-if="profileLoading" class="muted">Загрузка профиля закупок…</div>
         <template v-else>
-          <label>Коды ОКПД2
-            <textarea v-model="okpd2Text" rows="3" placeholder="Например: 10.51.11, 10.51.40"></textarea>
-            <small>Укажите коды через запятую. Каталог с поиском и подсказками подключим отдельно.</small>
-          </label>
+          <div class="owner-profile-field">
+            <label>Коды ОКПД2</label>
+            <Okpd2Editor v-model="procurement.okpd2_codes" />
+          </div>
           <label>Участие в закупках
             <select v-model="procurement.procurement_law">
               <option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option><option value="both">44-ФЗ и 223-ФЗ</option>
