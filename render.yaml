@@ -15,7 +15,7 @@ services:
       - key: BMS_SECRET_KEY
         generateValue: true
       - key: BMS_SETUP_TOKEN
-        generateValue: true
+        sync: false
       - key: BMS_DATABASE_URL
         sync: false
       - key: BMS_FRONTEND_ORIGIN
