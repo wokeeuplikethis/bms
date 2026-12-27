@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { api, type OkvedItem } from "../services/api";
 const props = defineProps<{ businessId: string }>();
+const emit = defineEmits<{ saved: [] }>();
 const items = ref<OkvedItem[]>([]);
 const query = ref("");
 const results = ref<Pick<OkvedItem, "code" | "name">[]>([]);
@@ -54,6 +55,7 @@ async function save(codes: string[]) {
     const saved = await api.saveOkved(props.businessId, codes);
     items.value = saved;
     loaded.value = true;
+    emit("saved");
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Не удалось сохранить ОКВЭД";
     // Reconcile local state with the server after any failed write.
