@@ -13,6 +13,9 @@ class UserResponse(BaseModel):
     id: str
     email: EmailStr
     role: str
+    is_impersonating: bool = False
+    admin_email: EmailStr | None = None
+    impersonated_business_id: str | None = None
 
 class AuthResponse(BaseModel):
     user: UserResponse
