@@ -45,6 +45,7 @@ def upgrade():
     op.add_column("legal_documents", sa.Column("territory_level", sa.String(20), nullable=False, server_default="unknown"))
     op.add_column("legal_documents", sa.Column("territory_code", sa.String(32), nullable=True))
     op.add_column("legal_documents", sa.Column("topics", postgresql.JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")))
+    op.add_column("legal_documents", sa.Column("legal_forms", postgresql.JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")))
     op.add_column("legal_documents", sa.Column("procurement_law", sa.String(16), nullable=True))
     op.create_foreign_key("fk_legal_document_territory", "legal_documents", "territories", ["territory_code"], ["code"], ondelete="SET NULL")
 
@@ -142,6 +143,7 @@ def downgrade():
     op.drop_column("procurement_profiles", "participation_status")
     op.drop_constraint("fk_legal_document_territory", "legal_documents", type_="foreignkey")
     op.drop_column("legal_documents", "procurement_law")
+    op.drop_column("legal_documents", "legal_forms")
     op.drop_column("legal_documents", "topics")
     op.drop_column("legal_documents", "territory_code")
     op.drop_column("legal_documents", "territory_level")
