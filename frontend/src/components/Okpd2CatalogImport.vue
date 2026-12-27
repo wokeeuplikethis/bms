@@ -9,6 +9,15 @@ async function load() {
   catch (e) { error.value = e instanceof Error ? e.message : "Не удалось загрузить состояние ОКПД2"; }
   finally { loading.value = false; }
 }
+async function syncOfficial() {
+  uploading.value = true; error.value = ""; success.value = "";
+  try {
+    const result = await api.syncOfficialOkpd2();
+    status.value = result;
+    success.value = "С официального сайта добавлено позиций: " + result.imported.toLocaleString("ru-RU");
+  } catch (e) { error.value = e instanceof Error ? e.message : "Не удалось обновить справочник с сайта"; }
+  finally { uploading.value = false; }
+}
 async function upload(event: Event) {
   const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return;
   uploading.value = true; error.value = ""; success.value = "";
@@ -34,7 +43,7 @@ onMounted(load);
         <div><span>Последний импорт</span><strong>{{ formatDate(status?.synced_at) }}</strong></div>
       </div>
       <p class="muted source-note">Полный классификатор: <a href="https://rosstat.gov.ru/classification" target="_blank" rel="noopener noreferrer">Росстат · ОКПД2 (RAR)</a>. Дополнительный справочник: <a href="https://business.rosstat.gov.ru/upload/iblock/5d9/923cdj5o0d9ruqnewt4bv4n8vt43gn60.xlsx" target="_blank" rel="noopener noreferrer">XLSX Росстата · ТЗВ-2026</a>. Полный CSV заменяет текущий снимок; XLSX ТЗВ добавляется как дополнение.</p>
-      <label class="upload-label">Загрузить CSV или XLSX-каталог<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="uploading" @change="upload" /></label>
+      <div class="catalog-actions"><button class="secondary-button" :disabled="uploading" @click="syncOfficial">{{ uploading ? "Обновляем…" : "Загрузить с сайта Росстата" }}</button><label class="upload-label">Загрузить файл<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="uploading" @change="upload" /></label></div>
       <p v-if="uploading" class="muted">Проверяем и импортируем каталог…</p><p v-if="success" class="success">{{ success }}</p><p v-if="error" class="error">{{ error }}</p>
     </template>
   </section>
@@ -44,7 +53,7 @@ onMounted(load);
 .heading h2{margin:0;font-size:15px}.heading .eyebrow{margin:0 0 4px}
 .status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.status-grid>div{display:grid;gap:5px;padding:12px;border:1px solid var(--line);border-radius:10px}
 .status-grid span{font-size:10px;color:var(--muted)}.status-grid strong{font-size:13px;overflow-wrap:anywhere}
-.source-note{margin:0;font-size:11px;line-height:1.55}.source-note a{color:inherit}.upload-label{display:grid;gap:7px;font-size:11px}
+.source-note{margin:0;font-size:11px;line-height:1.55}.source-note a{color:inherit}.catalog-actions{display:flex;align-items:end;justify-content:space-between;gap:12px}.upload-label{display:grid;gap:7px;font-size:11px}
 .upload-label input{font:inherit;font-size:11px;color:var(--muted)}.success{margin:0;color:#35b779;font-size:11px}
-@media(max-width:600px){.okpd2-import{padding:15px}.status-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.okpd2-import{padding:15px}.status-grid{grid-template-columns:1fr}.catalog-actions{align-items:stretch;flex-direction:column}.catalog-actions .secondary-button{width:100%}}
 </style>
