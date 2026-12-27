@@ -3,7 +3,7 @@ import type { Component } from "vue";
 import {
   Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft,
   ChevronRight, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
-  RadioTower, Search, Settings2, ShieldAlert, ShoppingBag, SlidersHorizontal,
+  Plus, RadioTower, Search, Settings2, ShieldAlert, ShoppingBag, SlidersHorizontal,
   Sun,
 } from "lucide-vue-next";
 
@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
 const icons: Record<string, Component> = {
   activity: Activity,
   "arrow-up-right": ArrowUpRight,
+  plus: Plus,
   "book-open": BookOpen,
   building: Building2,
   calendar: CalendarDays,
