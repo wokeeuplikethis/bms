@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 import {
-  Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft,
+  Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, Database,
   ChevronRight, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
-  Plus, RadioTower, Search, Settings2, ShieldAlert, ShoppingBag, SlidersHorizontal,
+  Plus, RadioTower, RefreshCw, Search, Settings2, ShieldAlert, ShoppingBag, SlidersHorizontal,
   Sun,
 } from "lucide-vue-next";
 
@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
 const icons: Record<string, Component> = {
   activity: Activity,
   "arrow-up-right": ArrowUpRight,
+  database: Database,
   plus: Plus,
   "book-open": BookOpen,
   building: Building2,
@@ -28,6 +29,7 @@ const icons: Record<string, Component> = {
   logout: LogOut,
   moon: Moon,
   sources: RadioTower,
+  "refresh-cw": RefreshCw,
   search: Search,
   settings: Settings2,
   risks: ShieldAlert,
