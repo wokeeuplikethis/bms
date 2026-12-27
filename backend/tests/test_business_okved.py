@@ -6,6 +6,8 @@ from fastapi import HTTPException
 
 from app.api.routes.okved import replace_business_okved
 from app.models.business import Business, BusinessOkved, OkvedCode
+from app.models.applicability import ApplicabilityRule
+from app.models.legislation import LegalDocument
 from app.schemas.business import BusinessOkvedUpdate
 
 
@@ -50,6 +52,8 @@ class FakeDB:
             return self.catalog_query
         if model is BusinessOkved:
             return self.links_query
+        if model in {LegalDocument, ApplicabilityRule}:
+            return FakeQuery()
         raise AssertionError(f"Unexpected model: {model}")
 
     def add_all(self, rows):
