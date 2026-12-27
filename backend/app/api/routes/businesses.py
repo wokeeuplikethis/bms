@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_csrf
 from app.core.database import get_db
 from app.models.business import Business
+from app.models.procurement import ProcurementProfile
 from app.models.identity import User
 from app.schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
+from app.schemas.procurement import ProcurementProfilePayload, ProcurementProfileResponse
 
 router = APIRouter(prefix="/businesses", tags=["business profiles"])
 
@@ -38,3 +40,73 @@ def update_business(business_id: UUID, payload: BusinessUpdate, user: User = Dep
     db.commit()
     db.refresh(business)
     return business
+
+
+
+@router.get("/{business_id}/procurement-profile", response_model=ProcurementProfileResponse)
+def get_procurement_profile(
+    business_id: UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+    profile = db.query(ProcurementProfile).filter(
+        ProcurementProfile.business_id == business.id
+    ).first()
+    if not profile:
+        return ProcurementProfileResponse(
+            business_id=business.id,
+            okpd2_codes=[],
+            procurement_law="both",
+            min_amount=None,
+            max_amount=None,
+            experience_years=None,
+        )
+    return ProcurementProfileResponse(
+        business_id=business.id,
+        okpd2_codes=profile.okpd2_codes or [],
+        procurement_law=profile.procurement_law,
+        min_amount=profile.min_amount,
+        max_amount=profile.max_amount,
+        experience_years=profile.experience_years,
+    )
+
+
+@router.put("/{business_id}/procurement-profile", response_model=ProcurementProfileResponse)
+def save_procurement_profile(
+    business_id: UUID,
+    payload: ProcurementProfilePayload,
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+    profile = db.query(ProcurementProfile).filter(
+        ProcurementProfile.business_id == business.id
+    ).first()
+    values = payload.model_dump()
+    if profile is None:
+        profile = ProcurementProfile(business_id=business.id, **values)
+        db.add(profile)
+    else:
+        for key, value in values.items():
+            setattr(profile, key, value)
+    db.commit()
+    db.refresh(profile)
+    return ProcurementProfileResponse(
+        business_id=business.id,
+        okpd2_codes=profile.okpd2_codes or [],
+        procurement_law=profile.procurement_law,
+        min_amount=profile.min_amount,
+        max_amount=profile.max_amount,
+        experience_years=profile.experience_years,
+    )
