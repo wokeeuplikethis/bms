@@ -3,7 +3,8 @@ from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from typing import Literal
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ from app.models.legislation import LawSource, LegalDocument
 from app.models.legal_text import LegalChunk, LegalDocumentVersion, LegalChange
 from app.models.procurement import ProcurementProfile
 from app.models.applicability import ApplicabilityRule
+from app.models.territory import Territory
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.schemas.legal_review import LegalChangeVerificationPayload
 from app.services.source_sync import sync_source
@@ -52,7 +54,74 @@ def list_documents(
         title=document.title, summary=document.summary, document_url=document.document_url,
         document_type=document.document_type, legal_status=document.legal_status,
         published_at=document.published_at, first_seen_at=document.first_seen_at,
+        territory_level=document.territory_level, territory_code=document.territory_code,
+        topics=document.topics or [], legal_forms=document.legal_forms or [], procurement_law=document.procurement_law,
     ) for document, source_name in rows]
+
+
+class DocumentApplicabilityPayload(BaseModel):
+    territory_level: Literal["unknown", "federal", "region", "municipality"] = "unknown"
+    territory_code: str | None = Field(default=None, max_length=32)
+    topics: list[str] = Field(default_factory=list, max_length=30)
+    legal_forms: list[Literal["IP", "LEGAL_ENTITY"]] = Field(default_factory=list, max_length=2)
+    procurement_law: Literal["44_fz", "223_fz"] | None = None
+
+    @model_validator(mode="after")
+    def normalize_classification(self):
+        self.topics = list(dict.fromkeys(item.strip() for item in self.topics if item.strip()))[:30]
+        if self.territory_level == "federal":
+            self.territory_code = "RU"
+        elif self.territory_level == "unknown":
+            self.territory_code = None
+        elif not self.territory_code:
+            raise ValueError("Для регионального или муниципального документа укажите территорию")
+        return self
+
+
+@router.patch("/admin/documents/{document_id}/applicability")
+def update_document_applicability(
+    document_id: UUID,
+    payload: DocumentApplicabilityPayload,
+    user: User = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    document = db.query(LegalDocument).filter(LegalDocument.id == document_id).first()
+    if document is None:
+        raise HTTPException(status_code=404, detail="Legal document not found")
+    if payload.territory_level in {"region", "municipality"}:
+        territory = db.get(Territory, payload.territory_code)
+        if territory is None or territory.level != payload.territory_level:
+            raise HTTPException(status_code=422, detail="Выбранная территория не найдена в справочнике или имеет другой уровень")
+    elif payload.territory_level == "federal" and db.get(Territory, "RU") is None:
+        raise HTTPException(status_code=422, detail="В справочнике отсутствует код Российской Федерации")
+    before = {
+        "territory_level": document.territory_level,
+        "territory_code": document.territory_code,
+        "topics": document.topics,
+        "legal_forms": document.legal_forms,
+        "procurement_law": document.procurement_law,
+    }
+    document.territory_level = payload.territory_level
+    document.territory_code = payload.territory_code
+    document.topics = payload.topics
+    document.legal_forms = payload.legal_forms
+    document.procurement_law = payload.procurement_law
+    record_admin_audit(
+        db, user.id, "legal_document.applicability_updated", "legal_document",
+        str(document.id), {"before": before, "after": payload.model_dump()},
+    )
+    db.commit()
+    db.refresh(document)
+    return {
+        "id": str(document.id),
+        "territory_level": document.territory_level,
+        "territory_code": document.territory_code,
+        "topics": document.topics or [],
+        "legal_forms": document.legal_forms or [],
+        "procurement_law": document.procurement_law,
+    }
 
 
 class LawSourceUpdatePayload(BaseModel):
