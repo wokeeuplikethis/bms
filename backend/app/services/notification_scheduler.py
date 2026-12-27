@@ -1,5 +1,6 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,12 +12,42 @@ from app.models.notifications import NotificationEvent, NotificationPreference
 logger = logging.getLogger(__name__)
 
 
+def weekly_digest_period(now: datetime, timezone_name: str) -> str | None:
+    """Return the local ISO week once its Monday 07:00 delivery time has passed."""
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    try:
+        user_timezone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        user_timezone = timezone.utc
+    local_now = now.astimezone(user_timezone)
+    monday = local_now.date() - timedelta(days=local_now.weekday())
+    due_at = datetime.combine(monday, time(hour=7), tzinfo=user_timezone)
+    if local_now < due_at:
+        return None
+    iso_year, iso_week, _ = local_now.isocalendar()
+    return f"{iso_year}-W{iso_week:02d}"
+
+
+def risk_notification_dedupe_key(business_id, risk: dict) -> str:
+    """Deduplicate one urgency episode, not every future state of the same risk."""
+    effective = risk.get("effective_from")
+    if hasattr(effective, "isoformat"):
+        effective = effective.isoformat()
+    return ":".join([
+        "risk",
+        str(business_id),
+        str(risk.get("id") or "unknown"),
+        str(effective or "undated"),
+        str(risk.get("severity") or "high"),
+    ])
+
+
 def generate_scheduled_notifications(db: Session) -> None:
     """Materialize urgent in-app alerts and a weekly digest without external delivery."""
     from app.api.routes.risks import get_business_risks
 
     now = datetime.now(timezone.utc)
-    weekly_window = now.weekday() == 0 and now.hour == 7
     businesses = db.query(Business).all()
     for business in businesses:
         owner = db.query(User).filter(User.id == business.owner_user_id, User.is_active.is_(True)).first()
@@ -25,6 +56,7 @@ def generate_scheduled_notifications(db: Session) -> None:
         preferences = db.get(NotificationPreference, owner.id)
         urgent_enabled = preferences.urgent_risks_enabled if preferences else True
         digest_enabled = preferences.weekly_digest_enabled if preferences else True
+        digest_period = weekly_digest_period(now, preferences.timezone_name if preferences else "Europe/Moscow")
         try:
             assessment = get_business_risks(business.id, owner, db)
         except Exception:
@@ -36,7 +68,7 @@ def generate_scheduled_notifications(db: Session) -> None:
             for risk in assessment.get("items", []):
                 if risk.get("severity") not in {"critical", "high"}:
                     continue
-                dedupe_key = "risk:" + str(business.id) + ":" + str(risk.get("id", ""))
+                dedupe_key = risk_notification_dedupe_key(business.id, risk)
                 exists = db.query(NotificationEvent.id).filter(
                     NotificationEvent.dedupe_key == dedupe_key
                 ).first()
@@ -82,7 +114,7 @@ def generate_scheduled_notifications(db: Session) -> None:
                         + "; сроков закупок: " + str(summary.get("procurement_deadlines", 0))
                         + ". Откройте раздел «Дайджест» для подробностей и экспорта."
                     ),
-                    payload={"week": str(year) + "-W" + str(week)},
+                    payload={"week": digest_period, "timezone": preferences.timezone_name if preferences else "Europe/Moscow"},
                     dedupe_key=dedupe_key,
                 )
                 db.add(event)
