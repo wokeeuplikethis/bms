@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import { api, type Business, type BusinessPayload, type User, type Territory } from "../services/api";
 import OkvedEditor from "../components/OkvedEditor.vue";
 import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
@@ -16,8 +16,13 @@ import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
 import ApplicabilityRulesPanel from "../components/ApplicabilityRulesPanel.vue";
 
 const router = useRouter();
+const route = useRoute();
+const initialOwnerSection = computed(() => (route.meta.section as "today"|"changes"|"orders"|"risks"|"tasks"|"search"|"digest"|"profile") || "today");
 const user = ref<User | null>(null);
 const businesses = ref<Business[]>([]);
+const activeBusinessId = ref<string | null>(localStorage.getItem("bms-active-business-id"));
+const activeBusiness = computed(() => businesses.value.find(item => item.id === activeBusinessId.value) || businesses.value[0] || null);
+watch(activeBusinessId, value => { if (value) localStorage.setItem("bms-active-business-id", value); });
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -127,6 +132,7 @@ async function load() {
   try {
     user.value = await api.restore();
     businesses.value = await api.businesses();
+    if (!businesses.value.some(item => item.id === activeBusinessId.value)) activeBusinessId.value = businesses.value[0]?.id ?? null;
   } catch {
     await router.replace("/login");
   } finally {
@@ -217,6 +223,9 @@ onMounted(() => {
     <header class="topbar">
       <div class="brand"><span class="brand-mark small">B</span><span>BMS</span></div>
       <div class="top-actions">
+        <select v-if="(user?.role === 'user' || user?.is_impersonating) && businesses.length > 1" v-model="activeBusinessId" class="active-business-select" aria-label="Выбранный бизнес">
+          <option v-for="business in businesses" :key="business.id" :value="business.id">{{ business.display_name }}</option>
+        </select>
         <NotificationCenter v-if="user?.role === 'user' || user?.is_impersonating" />
         <button class="icon-button theme-toggle" aria-label="Переключить тему" :title="dark ? 'Светлая тема' : 'Тёмная тема'" @click="toggleTheme"><BmsIcon :name="dark ? 'sun' : 'moon'" :size="18" /></button>
         <span class="user-email">{{ user?.email }}</span>
@@ -229,7 +238,7 @@ onMounted(() => {
         <div class="panel muted loading-state">Загрузка рабочего пространства…</div>
       </template>
       <template v-else-if="user && (user.role === 'user' || user.is_impersonating)">
-        <BusinessOwnerDashboard v-if="businesses.length" :business="businesses[0]" @edit="openEditForm(businesses[0])" />
+        <BusinessOwnerDashboard v-if="activeBusiness" :business="activeBusiness" :initial-section="initialOwnerSection" @edit="openEditForm(activeBusiness)" />
         <div v-else class="panel empty-state owner-no-business">
           <h2>Настройте профиль бизнеса</h2>
           <p class="muted">Укажите сферу деятельности, регион и налоговый режим — это нужно для персонального мониторинга.</p>
