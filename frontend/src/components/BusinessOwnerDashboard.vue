@@ -399,6 +399,8 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
           <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
           <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
           <div class="owner-relevance"><strong>Почему показано:</strong> {{ item.relevance_reason }}</div>
+          <div v-if="item.matched_traits?.length" class="owner-relevance-traits"><strong>Совпало с профилем:</strong> {{ item.matched_traits.map(trait => trait.field + ": " + trait.values.join(", ")).join(" · ") }}</div>
+          <div v-if="item.missing_fields?.length" class="owner-relevance-traits"><strong>Нужно уточнить:</strong> {{ item.missing_fields.join(", ") }}</div>
           <div class="owner-document-footer"><span>{{ documentStatus(item) }}</span><a :href="item.document_url" target="_blank" rel="noopener noreferrer">Официальный источник ↗</a></div>
         </article>
       </div>
