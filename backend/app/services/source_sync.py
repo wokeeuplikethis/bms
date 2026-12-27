@@ -85,7 +85,7 @@ def parse_vetis_listing(payload: str, base_url: str) -> list[dict]:
     for path, title in parser.items:
         url = urljoin(base_url, path)
         parsed = urlparse(url)
-        if parsed.scheme != "https" or parsed.hostname != "vetrf.ru" or url in seen:
+        if parsed.scheme != "https" or parsed.hostname not in {"vetrf.ru", "www.vetrf.ru"} or url in seen:
             continue
         seen.add(url)
         items.append({
