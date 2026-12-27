@@ -217,9 +217,9 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 }
 function formatSection(path: string) {
-  const article = path.match(/article:(\\d+(?:\\.\\d+)?)/)?.[1];
-  const part = path.match(/:part:(\\d+)/)?.[1];
-  const paragraph = path.match(/:paragraph:(\\d+)/)?.[1];
+  const article = path.match(/article:(\d+(?:\.\d+)?)/)?.[1];
+  const part = path.match(/:part:(\d+)/)?.[1];
+  const paragraph = path.match(/:paragraph:(\d+)/)?.[1];
   if (!article) return "Раздел документа";
   return ["Статья " + article, part ? "часть " + part : "", paragraph ? "пункт " + paragraph : ""].filter(Boolean).join(", ");
 }
@@ -318,7 +318,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
             <p>Влияние на ваш бизнес пока не определено. Автоматическое сравнение показывает различия в тексте, но не устанавливает само по себе новые обязанности, круг затронутых организаций или необходимые действия.</p>
           </div>
           <div class="owner-change-effective" :class="{ future: item.effective_state === 'future', current: item.effective_state === 'in_force' }">
-            <BmsIcon :name="item.effective_state === 'future' ? 'calendar-clock' : item.effective_state === 'in_force' ? 'check-circle' : 'calendar' " :size="15" />
+            <BmsIcon :name="item.effective_state === 'future' ? 'calendar' : item.effective_state === 'in_force' ? 'check-circle' : 'calendar' " :size="15" />
             <span>{{ effectiveLabel(item) }}</span>
           </div>
           <div class="owner-change-verification" :class="{ verified:item.is_verified }">
