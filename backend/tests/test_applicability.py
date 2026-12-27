@@ -172,3 +172,50 @@ def test_unknown_procurement_participation_is_insufficient_data_not_a_match():
     assert result["status"] == "insufficient_data"
     assert result["matched_rules"] == []
     assert "участие в закупках" in result["missing_fields"]
+
+
+
+def test_procurement_law_document_with_unknown_participation_is_insufficient():
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 44-ФЗ", law_code="44_fz"),
+        [rule()],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="unknown",
+            okpd2_codes=[],
+        ),
+    )
+    assert result["status"] == "insufficient_data"
+    assert result["matched_rules"] == []
+    assert "участие в закупках" in result["missing_fields"]
+
+
+def test_procurement_law_document_is_excluded_for_nonparticipants():
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 44-ФЗ", law_code="44_fz"),
+        [rule()],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="not_participating",
+            okpd2_codes=[],
+        ),
+    )
+    assert result["status"] == "not_relevant"
+    assert result["matched_rules"] == []
+
+
+def test_procurement_law_document_is_excluded_when_other_law_is_selected():
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 223-ФЗ", law_code="223_fz"),
+        [rule()],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="planning",
+            okpd2_codes=[],
+        ),
+    )
+    assert result["status"] == "not_relevant"
+    assert result["matched_rules"] == []
