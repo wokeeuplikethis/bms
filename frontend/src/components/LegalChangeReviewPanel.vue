@@ -51,7 +51,7 @@ onMounted(load);
   <div v-else class="legal-review-list">
     <article v-for="item in items" :key="item.id" class="legal-review-item">
       <div class="legal-review-meta"><span>{{item.document_title}}</span><span :class="item.review_status">{{reviewLabel(item.review_status)}}</span></div>
-      <h3>{{item.section_path.replaceAll(":"," · ")}} · {{changeLabel(item.change_type)}}</h3>
+      <h3>{{item.previous_section_path ? item.previous_section_path.replaceAll(":"," · ") + " → " : ""}}{{item.section_path.replaceAll(":"," · ")}} · {{changeLabel(item.change_type)}}</h3>
       <p v-if="item.summary" class="legal-review-summary">{{item.summary}}</p>
       <div v-if="item.before_text||item.after_text" class="comparison-grid">
         <div><strong>Предыдущая редакция</strong><p><span>{{diffParts(item.before_text,item.after_text).beforePrefix}}</span><mark v-if="diffParts(item.before_text,item.after_text).beforeChanged">{{diffParts(item.before_text,item.after_text).beforeChanged}}</mark><span>{{diffParts(item.before_text,item.after_text).beforeSuffix}}</span></p></div>
