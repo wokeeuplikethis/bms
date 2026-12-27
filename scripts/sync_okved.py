@@ -73,6 +73,11 @@ def main() -> None:
             old_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old_manifest = {}
+    old_match = FILE_RE.fullmatch(old_manifest.get("source_file", ""))
+    old_stamp = old_match.group(1) if old_match else ""
+    if old_stamp and latest_stamp <= old_stamp and CSV_PATH.exists():
+        print(f"Текущая версия каталога не старее версии на странице Росстата: {old_manifest.get('source_file')}; откат пропущен.")
+        return
     if old_manifest.get("source_file") == filename and CSV_PATH.exists():
         print(f"Каталог актуален: {filename}; изменений нет.")
         return
