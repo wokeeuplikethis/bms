@@ -72,7 +72,7 @@ def test_parse_rosstat_positional_oktmo_export():
             "code": "01601402",
             "name": "Алейский сельсовет",
             "region_code": "01",
-            "region_name": "Алтайского края",
+            "region_name": "Алтайский край",
         },
     ]
 
