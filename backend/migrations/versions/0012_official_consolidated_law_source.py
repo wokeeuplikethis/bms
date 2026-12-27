@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 import uuid
 
-revision = "0012_official_consolidated_law_source"
+revision = "0012_pravo_law_source"
 down_revision = "0011_legal_text_versions"
 branch_labels = None
 depends_on = None
