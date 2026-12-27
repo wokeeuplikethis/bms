@@ -5,6 +5,7 @@ import { api, type Business, type BusinessPayload, type User } from "../services
 import OkvedEditor from "../components/OkvedEditor.vue";
 import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
 import LegislationPanel from "../components/LegislationPanel.vue";
+import BusinessOwnerDashboard from "../components/BusinessOwnerDashboard.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -159,6 +160,15 @@ onMounted(() => {
     </header>
 
     <section class="page-content">
+      <template v-if="user && (user.role === 'user' || user.is_impersonating)">
+        <BusinessOwnerDashboard v-if="businesses.length" :business="businesses[0]" @edit="openEditForm(businesses[0])" />
+        <div v-else class="panel empty-state owner-no-business">
+          <h2>Настройте профиль бизнеса</h2>
+          <p class="muted">Укажите сферу деятельности, регион и налоговый режим — это нужно для персонального мониторинга.</p>
+          <button class="primary-button" @click="openCreateForm">Настроить бизнес</button>
+        </div>
+      </template>
+      <template v-else>
       <div class="page-heading">
         <div>
           <p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
@@ -209,6 +219,8 @@ onMounted(() => {
           </article>
         </div>
       </div>
+
+      </template>
 
       <form v-if="showForm" class="panel profile-form" @submit.prevent="saveBusiness">
         <div class="section-heading">
