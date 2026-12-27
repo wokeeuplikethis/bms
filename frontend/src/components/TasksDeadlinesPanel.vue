@@ -43,7 +43,7 @@ async function createDeadline(){
     <label>Срок<input v-model="dueAt" type="datetime-local" required/></label>
     <div class="task-create-actions"><button type="button" class="text-button" @click="addOpen=false">Отмена</button><button type="submit" class="primary-button" :disabled="saving">{{saving?"Сохраняем…":"Сохранить задачу"}}</button></div>
   </form>
-  <div class="task-filters"><button v-for="item in [{id:'all',label:'Все'},{id:'new',label:'Новые'},{id:'in_progress',label:'В работе'},{id:'completed',label:'Выполненные'},{id:'not_relevant',label:'Не касается'}]" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id as typeof filter">{{item.label}}</button></div>
+  <div class="task-filters"><button v-for="item in [{id:'all',label:'Все'},{id:'new',label:'Новые'},{id:'in_progress',label:'В работе'},{id:'completed',label:'Выполненные'},{id:'not_relevant',label:'Не касается'}]" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id as "all"|"new"|"in_progress"|"completed"|"not_relevant"">{{item.label}}</button></div>
   <p v-if="error" class="error">{{error}}</p>
   <div v-if="loading" class="panel muted loading-state">Загрузка задач…</div>
   <div v-else-if="!filtered.length" class="panel task-empty"><strong>Задач пока нет</strong><p class="muted">Добавьте собственный срок или дождитесь новых сигналов мониторинга.</p></div>
