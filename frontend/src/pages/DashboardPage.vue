@@ -22,7 +22,7 @@ const user = ref<User | null>(null);
 const businesses = ref<Business[]>([]);
 const activeBusinessId = ref<string | null>(localStorage.getItem("bms-active-business-id"));
 const activeBusiness = computed(() => businesses.value.find(item => item.id === activeBusinessId.value) || businesses.value[0] || null);
-watch(activeBusinessId, value => { if (value) localStorage.setItem("bms-active-business-id", value); });
+watch(activeBusinessId, value => { if (value) localStorage.setItem("bms-active-business-id", value); else localStorage.removeItem("bms-active-business-id"); });
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
