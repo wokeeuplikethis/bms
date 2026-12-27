@@ -9,6 +9,7 @@ from app.models.okpd2 import Okpd2Code, Okpd2CatalogMeta
 from app.models.identity import User
 from app.schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
 from app.schemas.procurement import ProcurementProfilePayload, ProcurementProfileResponse
+from app.services.applicability import recalculate_applicability
 
 router = APIRouter(prefix="/businesses", tags=["business profiles"])
 
@@ -38,6 +39,8 @@ def update_business(business_id: UUID, payload: BusinessUpdate, user: User = Dep
         raise HTTPException(status_code=404, detail="Business profile not found")
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(business, key, value)
+    db.flush()
+    recalculate_applicability(db, business_ids=[business.id])
     db.commit()
     db.refresh(business)
     return business
@@ -110,6 +113,8 @@ def save_procurement_profile(
     else:
         for key, value in values.items():
             setattr(profile, key, value)
+    db.flush()
+    recalculate_applicability(db, business_ids=[business.id])
     db.commit()
     db.refresh(profile)
     return ProcurementProfileResponse(
