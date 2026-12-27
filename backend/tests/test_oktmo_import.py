@@ -74,3 +74,12 @@ def test_parse_rosstat_positional_oktmo_export():
             "region_name": "Алтайского края",
         },
     ]
+
+
+def test_rosstat_region_names_are_normalized_for_user_selection():
+    from app.services.oktmo_import import _display_region_name
+
+    assert _display_region_name("Алтайского края") == "Алтайский край"
+    assert _display_region_name("Московской области") == "Московская область"
+    assert _display_region_name("Республики Ингушетии") == "Республика Ингушетия"
+    assert _display_region_name("города федерального значения Санкт-Петербурга") == "Санкт-Петербург"
