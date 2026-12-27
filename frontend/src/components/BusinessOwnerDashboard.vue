@@ -1,12 +1,50 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
-import { api, type Business, type BusinessFeedItem } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type ProcurementProfile } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
+const emit = defineEmits<{ edit: [] }>();
+
+type Section = "changes" | "orders" | "risks" | "search" | "digest" | "profile";
+const sections: { id: Section; title: string }[] = [
+  { id: "changes", title: "Что изменилось" },
+  { id: "orders", title: "Новые заказы" },
+  { id: "risks", title: "Ваши риски" },
+  { id: "search", title: "Поиск" },
+  { id: "digest", title: "Дайджест" },
+  { id: "profile", title: "Профиль закупок" },
+];
+const activeSection = ref<Section>("changes");
+
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
 const feedError = ref("");
+
+const emptyProfile = (): ProcurementProfile => ({
+  business_id: props.business.id,
+  okpd2_codes: [],
+  procurement_law: "both",
+  min_amount: null,
+  max_amount: null,
+  experience_years: null,
+});
+const procurement = ref<ProcurementProfile>(emptyProfile());
+const okpd2Text = ref("");
+const minAmountText = ref("");
+const maxAmountText = ref("");
+const experienceText = ref("");
+const profileLoading = ref(true);
+const profileSaving = ref(false);
+const profileError = ref("");
+const profileSaved = ref(false);
+
+const searchQuery = ref("");
+const searchResults = ref<BusinessFeedItem[]>([]);
+const searchLoading = ref(false);
+const searchError = ref("");
+const searched = ref(false);
+
 async function loadFeed() {
   feedLoading.value = true;
   feedError.value = "";
@@ -18,133 +56,260 @@ async function loadFeed() {
     feedLoading.value = false;
   }
 }
+
+async function loadProcurementProfile() {
+  profileLoading.value = true;
+  profileError.value = "";
+  try {
+    procurement.value = await api.procurementProfile(props.business.id);
+    okpd2Text.value = procurement.value.okpd2_codes.join(", ");
+    minAmountText.value = procurement.value.min_amount?.toString() ?? "";
+    maxAmountText.value = procurement.value.max_amount?.toString() ?? "";
+    experienceText.value = procurement.value.experience_years?.toString() ?? "";
+  } catch (error) {
+    profileError.value = error instanceof Error ? error.message : "Не удалось загрузить профиль закупок";
+  } finally {
+    profileLoading.value = false;
+  }
+}
+
+async function saveProcurementProfile() {
+  profileError.value = "";
+  profileSaved.value = false;
+  const parseAmount = (value: string) => value.trim() ? Number(value.replace(",", ".")) : null;
+  const min = parseAmount(minAmountText.value);
+  const max = parseAmount(maxAmountText.value);
+  const years = experienceText.value.trim() ? Number(experienceText.value) : null;
+  if ((min !== null && (!Number.isFinite(min) || min < 0)) || (max !== null && (!Number.isFinite(max) || max < 0))) {
+    profileError.value = "Укажите корректный диапазон сумм.";
+    return;
+  }
+  if (min !== null && max !== null && min > max) {
+    profileError.value = "Минимальная сумма не может превышать максимальную.";
+    return;
+  }
+  if (years !== null && (!Number.isInteger(years) || years < 0 || years > 80)) {
+    profileError.value = "Опыт укажите целым числом от 0 до 80 лет.";
+    return;
+  }
+  const codes = [...new Set(okpd2Text.value.split(/[;,\\s]+/).map((code) => code.trim()).filter(Boolean))];
+  if (codes.some((code) => code.length > 24)) {
+    profileError.value = "Проверьте формат кодов ОКПД2.";
+    return;
+  }
+  profileSaving.value = true;
+  try {
+    procurement.value = await api.saveProcurementProfile(props.business.id, {
+      okpd2_codes: codes,
+      procurement_law: procurement.value.procurement_law,
+      min_amount: min,
+      max_amount: max,
+      experience_years: years,
+    });
+    okpd2Text.value = procurement.value.okpd2_codes.join(", ");
+    profileSaved.value = true;
+  } catch (error) {
+    profileError.value = error instanceof Error ? error.message : "Не удалось сохранить профиль закупок";
+  } finally {
+    profileSaving.value = false;
+  }
+}
+
+async function runSearch() {
+  if (searchQuery.value.trim().length < 2) {
+    searchError.value = "Введите минимум два символа.";
+    return;
+  }
+  searchLoading.value = true;
+  searchError.value = "";
+  searched.value = true;
+  try {
+    searchResults.value = await api.searchBusinessLaw(props.business.id, searchQuery.value.trim());
+  } catch (error) {
+    searchError.value = error instanceof Error ? error.message : "Не удалось выполнить поиск";
+  } finally {
+    searchLoading.value = false;
+  }
+}
+
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 }
 function documentStatus(item: BusinessFeedItem) {
-  return item.legal_status === "informational" ? "Официальная информация ведомства" : "Статус документа требует проверки";
+  if (item.legal_status === "informational") return "Информационная публикация";
+  if (item.legal_status === "unverified") return "Юридический статус не проверен";
+  return "Требуется проверка статуса";
 }
-onMounted(loadFeed);
-const emit = defineEmits<{ edit: [] }>();
-const topics = [
-  { title: "Госзакупки и контракты", description: "44-ФЗ, 223-ФЗ, требования заказчиков, участие в закупках и изменения правил.", tag: "Закупки" },
-  { title: "Пищевая безопасность", description: "Технические регламенты ЕАЭС, санитарные требования, производственный контроль.", tag: "Производство" },
-  { title: "Ветеринарные требования", description: "«Меркурий», ветеринарные сопроводительные документы и прослеживаемость продукции.", tag: "Ветеринария" },
-  { title: "Маркировка и оборот продукции", description: "«Честный знак», маркировка молочной продукции и требования к участникам оборота.", tag: "Маркировка" },
-  { title: "Налоги и отчётность", description: "Изменения для УСН, обязанности организации, сроки и новые формы отчётности.", tag: "Налоги" },
-  { title: "Региональные требования", description: "Нормы и меры поддержки, действующие в Санкт-Петербурге.", tag: "Регион" },
-];
+function formatMoney(value: number | null) {
+  if (value === null) return "Без ограничения";
+  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(value);
+}
+
+async function loadWorkspace() {
+  await Promise.all([loadFeed(), loadProcurementProfile()]);
+}
+onMounted(loadWorkspace);
+watch(() => props.business.id, loadWorkspace);
 </script>
 
 <template>
   <div class="owner-dashboard">
     <header class="owner-heading">
       <div>
-        <p class="eyebrow">ВАШ БИЗНЕС</p>
-        <h1>Мониторинг изменений</h1>
-        <p class="muted owner-intro">Здесь будут только изменения законодательства и закупок, которые могут повлиять на вашу деятельность.</p>
+        <p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
+        <h1>{{ business.display_name }}</h1>
+        <p class="muted owner-intro">Персональный мониторинг законодательства и государственных закупок.</p>
       </div>
-      <button class="secondary-button" @click="emit('edit')">Настройки бизнеса</button>
+      <button class="secondary-button" @click="emit('edit')">Профиль бизнеса</button>
     </header>
 
     <section class="panel owner-business">
       <div class="owner-business-main">
-        <div class="owner-business-label">ПРОФИЛЬ КОМПАНИИ</div>
-        <h2>{{ business.display_name }}</h2>
+        <div class="owner-business-label">ВАШ ПРОФИЛЬ</div>
         <div class="owner-business-meta">
           <span>{{ business.legal_form === "IP" ? "ИП" : "Юридическое лицо" }}</span>
           <span>{{ business.tax_regime === "USN" ? "УСН" : business.tax_regime || "Налоговый режим не указан" }}</span>
-          <span>{{ business.municipality || "Регион не указан" }}</span>
+          <span>{{ [business.region_code, business.municipality].filter(Boolean).join(" · ") || "Регион не указан" }}</span>
           <span>{{ business.has_employees === null ? "Сотрудники не указаны" : business.has_employees ? "Есть сотрудники" : "Без сотрудников" }}</span>
         </div>
       </div>
       <div class="owner-business-action">
         <span class="owner-status-dot"></span>
-        <span>Профиль сохранён</span>
-      </div>
-      <div class="owner-okved">
-        <OkvedEditor :business-id="business.id" />
+        <span>Профиль бизнеса сохранён</span>
       </div>
     </section>
 
-    <section class="owner-feed">
+    <nav class="owner-nav" aria-label="Разделы BMS">
+      <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" @click="activeSection = section.id">
+        {{ section.title }}
+      </button>
+    </nav>
+
+    <section v-if="activeSection === 'changes'" class="owner-section">
       <div class="owner-section-heading">
         <div>
           <p class="eyebrow">ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
           <h2>Что изменилось для вашего бизнеса</h2>
-          <p class="owner-coverage-note">Покрытие пока частичное: подключены отраслевые публикации ВетИС. Официальные НПА, закупочное законодательство, маркировка и налоговые источники ещё подключаются.</p>
+          <p class="owner-coverage-note">Сейчас доступны отдельные отраслевые публикации. Полнотекстовый мониторинг редакций 44-ФЗ, 223-ФЗ и подзаконных актов ещё не подключён. Новости ведомств не выдаются за вступившие в силу нормы.</p>
         </div>
-        <span class="owner-count">{{ feedItems.length ? `${feedItems.length} подходящих публикаций` : "Персональная выдача" }}</span>
+        <span class="owner-count">{{ feedItems.length }} публикаций</span>
       </div>
-      <div v-if="feedLoading" class="panel owner-empty">Подбираем публикации под профиль бизнеса…</div>
+      <div v-if="feedLoading" class="panel owner-empty">Загружаем публикации…</div>
       <div v-else-if="feedError" class="panel owner-empty owner-feed-error">{{ feedError }}</div>
       <div v-else-if="!feedItems.length" class="panel owner-empty">
         <div class="owner-empty-icon">⌕</div>
-        <div>
-          <h3>Пока нет подходящих публикаций</h3>
-          <p>Общие новости ведомств не попадают в эту ленту. Здесь отображаются только материалы, которые совпадают с вашим ОКВЭД, налоговым режимом или регионом. Отраслевые источники и нормативные акты продолжают подключаться.</p>
-          <p class="owner-empty-note">Для каждой публикации BMS покажет, почему она относится к бизнесу, что именно изменилось и ссылку на официальный первоисточник.</p>
-        </div>
+        <div><h3>Подходящих публикаций пока нет</h3><p>Когда подключённые официальные источники опубликуют материалы, соответствующие профилю бизнеса, они появятся здесь. Исторические редакции законов и юридически подтверждённые изменения пока не индексируются.</p></div>
       </div>
       <div v-else class="owner-document-list">
         <article v-for="item in feedItems" :key="item.id" class="panel owner-document">
-          <div class="owner-document-meta">
-            <span class="owner-document-category">{{ item.category }}</span>
-            <span>{{ item.source_name }} · {{ formatDate(item.published_at || item.first_seen_at) }}</span>
-          </div>
+          <div class="owner-document-meta"><span class="owner-document-category">{{ item.category }}</span><span>{{ item.source_name }} · {{ formatDate(item.published_at || item.first_seen_at) }}</span></div>
           <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
           <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
-          <div class="owner-relevance"><strong>Почему это важно:</strong> {{ item.relevance_reason }}</div>
-          <div class="owner-document-footer">
-            <span>{{ documentStatus(item) }}</span>
-            <a :href="item.document_url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
-          </div>
+          <div class="owner-relevance"><strong>Почему показано:</strong> {{ item.relevance_reason }}</div>
+          <div class="owner-document-footer"><span>{{ documentStatus(item) }}</span><a :href="item.document_url" target="_blank" rel="noopener noreferrer">Официальный источник ↗</a></div>
         </article>
       </div>
     </section>
 
-    <section class="owner-topics">
-      <div class="owner-section-heading">
-        <div>
-          <p class="eyebrow">ПРИОРИТЕТЫ МОНИТОРИНГА</p>
-          <h2>Приоритетные направления для вашего бизнеса</h2>
-        </div>
+    <section v-else-if="activeSection === 'orders'" class="owner-section">
+      <div class="owner-section-heading"><div><p class="eyebrow">ЕДИНАЯ ИНФОРМАЦИОННАЯ СИСТЕМА</p><h2>Новые заказы для вас</h2></div></div>
+      <div class="panel owner-empty">
+        <div class="owner-empty-icon">↗</div><div><h3>Подключение ЕИС — следующий этап</h3><p>Поиск закупок пока не запущен. Сначала сохраните ОКПД2, регион и диапазон сумм в профиле закупок. BMS не показывает фиктивные карточки заказов и не заявляет о полноте данных ЕИС.</p><button class="secondary-button owner-inline-action" @click="activeSection = 'profile'">Настроить профиль закупок</button></div>
       </div>
-      <div class="owner-topic-grid">
-        <article v-for="topic in topics" :key="topic.title" class="panel owner-topic">
-          <span>{{ topic.tag }}</span>
-          <h3>{{ topic.title }}</h3>
-          <p>{{ topic.description }}</p>
+    </section>
+
+    <section v-else-if="activeSection === 'risks'" class="owner-section">
+      <div class="owner-section-heading"><div><p class="eyebrow">КОНТРОЛЬ ТРЕБОВАНИЙ</p><h2>Ваши риски</h2></div></div>
+      <div class="panel owner-empty"><div class="owner-empty-icon">◇</div><div><h3>Для оценки рисков нужны данные о закупках</h3><p>Связка «изменение законодательства → конкретная закупка → действие» появится после подключения ЕИС и механизма версионирования нормативных актов. Сейчас система не может достоверно оценить влияние изменений на ваши заявки или контракты.</p></div></div>
+    </section>
+
+    <section v-else-if="activeSection === 'search'" class="owner-section">
+      <div class="owner-section-heading"><div><p class="eyebrow">ПОИСК ПО СОХРАНЁННЫМ ИСТОЧНИКАМ</p><h2>Найти ответ</h2><p class="owner-coverage-note">Пока работает лексический поиск по сохранённым публикациям. Гибридный поиск, reranking и ответы GigaChat будут добавлены следующим этапом.</p></div></div>
+      <form class="panel owner-search" @submit.prevent="runSearch">
+        <input v-model="searchQuery" maxlength="200" placeholder="Например: изменения 44-ФЗ для поставщиков" />
+        <button class="primary-button" :disabled="searchLoading">{{ searchLoading ? "Ищем…" : "Найти" }}</button>
+      </form>
+      <p v-if="searchError" class="error">{{ searchError }}</p>
+      <div v-if="searched && !searchLoading && !searchError && !searchResults.length" class="panel owner-empty">По вашему запросу ничего не найдено в сохранённых публикациях.</div>
+      <div v-if="searchResults.length" class="owner-document-list">
+        <article v-for="item in searchResults" :key="item.id" class="panel owner-document">
+          <div class="owner-document-meta"><span>{{ item.source_name }}</span><span>{{ formatDate(item.published_at || item.first_seen_at) }}</span></div>
+          <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
+          <div class="owner-relevance">{{ item.relevance_reason }}</div>
+          <div class="owner-document-footer"><span>{{ documentStatus(item) }}</span><a :href="item.document_url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a></div>
         </article>
       </div>
     </section>
+
+    <section v-else-if="activeSection === 'digest'" class="owner-section">
+      <div class="owner-section-heading"><div><p class="eyebrow">СВОДКА ЗА НЕДЕЛЮ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Счётчики отражают только данные, фактически доступные BMS, а не полноту всего рынка или законодательства.</p></div></div>
+      <div class="owner-digest-grid">
+        <article class="panel owner-stat"><span>Профильные публикации</span><strong>{{ feedItems.length }}</strong><small>В текущей ленте</small></article>
+        <article class="panel owner-stat"><span>Новые закупки</span><strong>—</strong><small>ЕИС ещё не подключена</small></article>
+        <article class="panel owner-stat"><span>Подтверждённые риски</span><strong>—</strong><small>Нет связки с контрактами</small></article>
+      </div>
+      <div class="panel owner-empty"><div class="owner-empty-icon">◷</div><div><h3>Автоматический недельный дайджест ещё настраивается</h3><p>После подключения нормативных редакций и ЕИС здесь появится сводка новых изменений, закупок и рисков за выбранную неделю.</p></div></div>
+    </section>
+
+    <section v-else class="owner-section">
+      <div class="owner-section-heading"><div><p class="eyebrow">НАСТРОЙКИ РЕЛЕВАНТНОСТИ</p><h2>Профиль закупок</h2><p class="owner-coverage-note">ОКВЭД описывает деятельность компании, а ОКПД2 — предмет закупки. Эти классификаторы не заменяют друг друга.</p></div></div>
+      <div class="panel owner-profile-form">
+        <div v-if="profileLoading" class="muted">Загрузка профиля закупок…</div>
+        <template v-else>
+          <label>Коды ОКПД2
+            <textarea v-model="okpd2Text" rows="3" placeholder="Например: 10.51.11, 10.51.40"></textarea>
+            <small>Укажите коды через запятую. Каталог с поиском и подсказками подключим отдельно.</small>
+          </label>
+          <label>Участие в закупках
+            <select v-model="procurement.procurement_law">
+              <option value="44_fz">44-ФЗ</option><option value="223_fz">223-ФЗ</option><option value="both">44-ФЗ и 223-ФЗ</option>
+            </select>
+          </label>
+          <div class="owner-form-grid">
+            <label>Минимальная сумма, ₽<input v-model="minAmountText" inputmode="decimal" placeholder="Без ограничения" /></label>
+            <label>Максимальная сумма, ₽<input v-model="maxAmountText" inputmode="decimal" placeholder="Без ограничения" /></label>
+          </div>
+          <label>Опыт участия, лет<input v-model="experienceText" inputmode="numeric" placeholder="Например, 3" /></label>
+          <div class="owner-profile-actions">
+            <span v-if="profileSaved" class="owner-saved">Профиль закупок сохранён</span>
+            <span v-else-if="profileError" class="error">{{ profileError }}</span>
+            <span v-else class="muted">Параметры используются для будущего подбора закупок.</span>
+            <button class="primary-button" :disabled="profileSaving" @click="saveProcurementProfile">{{ profileSaving ? "Сохраняем…" : "Сохранить профиль" }}</button>
+          </div>
+        </template>
+      </div>
+      <div class="panel owner-profile-note"><strong>ОКВЭД компании</strong><p>Существующие коды ОКВЭД сохраняются отдельно и продолжают использоваться для отраслевого мониторинга.</p><OkvedEditor :business-id="business.id" /></div>
+    </section>
+
+    <p class="owner-disclaimer">BMS предоставляет информационно-аналитические рекомендации и не заменяет юридическую консультацию. Перед принятием решения проверяйте действующую редакцию документа в официальном источнике.</p>
   </div>
 </template>
 
 <style scoped>
-.owner-dashboard { display:grid; gap:28px; }
+.owner-dashboard { display:grid; gap:22px; }
 .owner-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; }
 .owner-heading h1 { margin:0; font-size:clamp(26px,4vw,36px); letter-spacing:-.04em; }
 .owner-intro { max-width:650px; margin:9px 0 0; font-size:13px; line-height:1.55; }
-.owner-business { padding:22px 24px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px 24px; }
-.owner-business-label { color:var(--muted); font-size:10px; letter-spacing:.08em; font-weight:700; }
-.owner-business h2 { margin:7px 0 10px; font-size:20px; letter-spacing:-.025em; }
+.owner-business { padding:18px 22px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.owner-business-label { color:var(--muted); font-size:10px; letter-spacing:.08em; font-weight:700; margin-bottom:9px; }
 .owner-business-meta { display:flex; flex-wrap:wrap; gap:7px; }
 .owner-business-meta span { border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font-size:11px; }
-.owner-business-action { display:flex; align-items:center; gap:8px; align-self:start; color:var(--muted); font-size:11px; }
+.owner-business-action { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; white-space:nowrap; }
 .owner-status-dot { width:7px; height:7px; border-radius:50%; background:#35b779; }
-.owner-okved { grid-column:1/-1; border-top:1px solid var(--line); padding-top:14px; }
-.owner-feed,.owner-topics { display:grid; gap:14px; }
+.owner-nav { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:10px; }
+.owner-nav button { border:1px solid transparent; background:transparent; color:var(--muted); border-radius:9px; padding:9px 12px; font:inherit; font-size:12px; cursor:pointer; }
+.owner-nav button.active { background:var(--surface); border-color:var(--line); color:var(--text); }
+.owner-section { display:grid; gap:14px; min-width:0; }
 .owner-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
 .owner-section-heading .eyebrow { margin:0 0 5px; }
 .owner-section-heading h2 { margin:0; font-size:19px; letter-spacing:-.025em; }
-.owner-coverage-note { margin:7px 0 0; max-width:760px; color:var(--muted); font-size:11px; line-height:1.5; }
+.owner-coverage-note { margin:7px 0 0; max-width:780px; color:var(--muted); font-size:11px; line-height:1.55; }
 .owner-count { color:var(--muted); font-size:11px; white-space:nowrap; }
 .owner-empty { padding:24px; display:flex; align-items:flex-start; gap:16px; }
 .owner-empty-icon { width:38px; height:38px; flex:0 0 auto; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; color:var(--muted); font-size:22px; }
 .owner-empty h3 { margin:1px 0 7px; font-size:15px; }
 .owner-empty p { max-width:780px; margin:0; color:var(--muted); font-size:12px; line-height:1.6; }
-.owner-empty-note { margin-top:9px !important; }
 .owner-document-list { display:grid; gap:12px; }
 .owner-document { padding:18px 20px; }
 .owner-document-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--muted); font-size:11px; }
@@ -156,19 +321,35 @@ const topics = [
 .owner-relevance strong { color:var(--text); }
 .owner-document-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:12px; color:var(--muted); font-size:10px; }
 .owner-feed-error { color:#e88a8a; }
-.owner-topic-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-.owner-topic { padding:17px; min-width:0; }
-.owner-topic>span { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
-.owner-topic h3 { margin:9px 0 6px; font-size:14px; }
-.owner-topic p { margin:0; color:var(--muted); font-size:11px; line-height:1.55; }
+.owner-search { display:flex; gap:9px; padding:12px; }
+.owner-search input { flex:1; min-width:0; }
+.owner-inline-action { margin-top:12px; }
+.owner-digest-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.owner-stat { padding:17px; display:grid; gap:7px; }
+.owner-stat span,.owner-stat small { color:var(--muted); font-size:11px; }
+.owner-stat strong { font-size:26px; letter-spacing:-.04em; }
+.owner-profile-form { padding:20px; display:grid; gap:14px; max-width:760px; }
+.owner-profile-form label { display:grid; gap:7px; font-size:12px; color:var(--text); }
+.owner-profile-form small { color:var(--muted); font-size:10px; line-height:1.45; }
+.owner-profile-form input,.owner-profile-form select,.owner-profile-form textarea,.owner-search input { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--text); padding:11px 12px; font:inherit; font-size:13px; }
+.owner-profile-form textarea { resize:vertical; }
+.owner-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.owner-profile-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.owner-saved { color:#35b779; font-size:11px; }
+.owner-profile-note { padding:18px 20px; display:grid; gap:10px; }
+.owner-profile-note p { margin:0; color:var(--muted); font-size:12px; }
+.owner-disclaimer { margin:0; color:var(--muted); font-size:10px; line-height:1.5; }
 @media(max-width:760px) {
   .owner-heading { align-items:flex-start; flex-direction:column; }
   .owner-heading .secondary-button { width:100%; }
-  .owner-business { grid-template-columns:1fr; padding:18px; }
-  .owner-business-action { grid-row:2; }
-  .owner-okved { grid-column:1; }
+  .owner-business { align-items:flex-start; flex-direction:column; padding:16px; }
+  .owner-nav { flex-wrap:nowrap; overflow-x:auto; padding-bottom:8px; }
+  .owner-nav button { flex:0 0 auto; }
   .owner-section-heading { align-items:flex-start; flex-direction:column; }
-  .owner-topic-grid { grid-template-columns:1fr; }
   .owner-empty { padding:18px; }
+  .owner-digest-grid { grid-template-columns:1fr; }
+  .owner-form-grid { grid-template-columns:1fr; }
+  .owner-search { flex-direction:column; }
+  .owner-search .primary-button { width:100%; }
 }
 </style>
