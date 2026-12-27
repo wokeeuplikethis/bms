@@ -35,10 +35,6 @@ def build_weekly_rows(business_id: UUID, user: User, db: Session):
     rows: list[list[str]] = [
         ["Раздел", "Дата", "Название", "Статус проверки", "Основание / совпадение", "Краткое содержание / действие", "Первоисточник"]
     ]
-    okved_codes = [
-        row[0] for row in db.query(BusinessOkved.okved_code)
-        .filter(BusinessOkved.business_id == business.id).all()
-    ]
     publications = db.query(
         LegalDocument, LawSource.name.label("source_name")
     ).join(
