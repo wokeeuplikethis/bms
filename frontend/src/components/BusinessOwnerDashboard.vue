@@ -55,6 +55,8 @@ const procurementError = ref("");
 const riskFeed = ref<RiskFeed | null>(null);
 const riskLoading = ref(false);
 const riskError = ref("");
+const digestExporting = ref(false);
+const digestExportError = ref("");
 const weeklyFeedItems = computed(() => {
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   return feedItems.value.filter((item) => new Date(item.published_at || item.first_seen_at).getTime() >= cutoff);
@@ -152,6 +154,26 @@ async function loadProcurementNotices() {
   }
 }
 
+async function exportWeeklyDigest() {
+  digestExporting.value = true;
+  digestExportError.value = "";
+  try {
+    const blob = await api.downloadWeeklyDigest(props.business.id);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "bms-weekly-digest.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    digestExportError.value = error instanceof Error ? error.message : "Не удалось выгрузить дайджест";
+  } finally {
+    digestExporting.value = false;
+  }
+}
+
 async function loadRisks() {
   riskLoading.value = true;
   riskError.value = "";
@@ -203,7 +225,7 @@ async function loadWorkspace() {
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
-watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks") loadRisks(); });
+watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks" || section === "digest") loadRisks(); });
 </script>
 
 <template>
@@ -393,11 +415,11 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
     </section>
 
     <section v-else-if="activeSection === 'digest'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Сводка строится по данным, фактически сохранённым BMS. Она не означает полноту всего рынка или законодательства.</p></div></div>
+      <div class="owner-section-heading"><div><p class="eyebrow">ПОСЛЕДНИЕ 7 ДНЕЙ</p><h2>Дайджест бизнеса</h2><p class="owner-coverage-note">Сводка строится по данным, фактически сохранённым BMS. Она не означает полноту всего рынка или законодательства.</p></div><button class="secondary-button" :disabled="digestExporting" @click="exportWeeklyDigest"><BmsIcon name="download" :size="15" /> {{ digestExporting ? "Готовим файл…" : "Экспорт CSV" }}</button></div>
       <div class="owner-digest-grid">
         <article class="panel owner-stat"><span>Профильные публикации</span><strong>{{ weeklyFeedItems.length }}</strong><small>За последние 7 дней</small></article>
         <article class="panel owner-stat"><span>Новые закупки</span><strong>{{ procurementFeed?.source_status.connected ? weeklyProcurementItems.length : "—" }}</strong><small>{{ procurementFeed?.source_status.connected ? "Совпадения по вашему профилю" : "ЕИС ещё не подключена" }}</small></article>
-        <article class="panel owner-stat"><span>Подтверждённые риски</span><strong>—</strong><small>Механизм оценки ещё не подключён</small></article>
+        <article class="panel owner-stat"><span>Сигналы внимания</span><strong>{{ riskFeed?.summary.urgent ?? "—" }}</strong><small>{{ riskFeed ? "Требуют проверки или действия" : "Нет данных для расчёта" }}</small></article>
       </div>
       <div v-if="weeklyFeedItems.length" class="owner-document-list">
         <article v-for="item in weeklyFeedItems" :key="item.id" class="panel owner-document">
@@ -409,6 +431,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
       </div>
       <div v-else class="panel owner-empty"><div class="owner-empty-icon"><BmsIcon name="calendar" :size="20" /></div><div><h3>Новых профильных публикаций за неделю нет</h3><p>Здесь появятся материалы, которые фактически получены из подключённых источников и прошли фильтр релевантности.</p></div></div>
       <div v-if="!procurementFeed?.source_status.connected" class="panel owner-profile-note"><strong>Закупки в недельной сводке пока недоступны</strong><p>Источник ЕИС требует регистрации получателя и настройки доступа. BMS не подменяет отсутствие данных нулевым числом.</p></div>
+      <p v-if="digestExportError" class="error">{{ digestExportError }}</p>
     </section>
 
     <section v-else class="owner-section">
