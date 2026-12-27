@@ -71,7 +71,12 @@ def _parse_date(value: str) -> datetime | None:
 
 def parse_feed(payload: bytes) -> list[dict]:
     root = ET.fromstring(payload)
+    root_name = root.tag.rsplit("}", 1)[-1].lower()
+    if root_name not in {"rss", "feed", "rdf"}:
+        raise ValueError("Источник вернул не RSS/Atom XML; публикации не импортированы")
     entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
+    if not entries:
+        raise ValueError("RSS/Atom-лента не содержит записей; проверьте адрес источника")
     parsed_items = []
     for entry in entries[:MAX_ITEMS]:
         title = _text(entry, ("title",))
