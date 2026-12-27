@@ -23,7 +23,8 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(okved.router, prefix="/api/v1")
 app.include_router(legislation.router, prefix="/api/v1")
-app.include_router(procurements.router, prefix="/api/v1")\napp.include_router(okpd2.router, prefix="/api/v1")
+app.include_router(procurements.router, prefix="/api/v1")
+app.include_router(okpd2.router, prefix="/api/v1")
 
 
 @app.on_event("startup")
