@@ -11,6 +11,7 @@ const error=ref("");
 const saving=ref(false);
 const title=ref("");
 const description=ref("");
+const deadlineType=ref<"user_task"|"tax"|"reporting"|"legal"|"other">("user_task");
 const dueAt=ref("");
 const addOpen=ref(false);
 const viewMode=ref<"list"|"calendar">("list");
@@ -48,8 +49,8 @@ async function createDeadline(){
   if(!title.value.trim()||!dueAt.value){error.value="Укажите название и срок.";return;}
   saving.value=true;
   try{
-    await api.createBusinessDeadline(props.businessId,{title:title.value.trim(),description:description.value.trim()||null,deadline_type:"user_task",due_at:new Date(dueAt.value).toISOString(),source_url:null,source_label:"Задача бизнеса"});
-    title.value="";description.value="";dueAt.value="";addOpen.value=false;emit("refresh");
+    await api.createBusinessDeadline(props.businessId,{title:title.value.trim(),description:description.value.trim()||null,deadline_type:deadlineType.value,due_at:new Date(dueAt.value).toISOString(),source_url:null,source_label:"Задача бизнеса"});
+    title.value="";description.value="";deadlineType.value="user_task";dueAt.value="";addOpen.value=false;emit("refresh");
   }catch(e){error.value=e instanceof Error?e.message:"Не удалось создать задачу";}finally{saving.value=false;}
 }
 </script>
@@ -59,6 +60,7 @@ async function createDeadline(){
   <form v-if="addOpen" class="panel task-create-form" @submit.prevent="createDeadline">
     <label>Название<input v-model="title" required maxlength="500" placeholder="Например, подготовить документы"/></label>
     <label>Описание<textarea v-model="description" rows="2" maxlength="5000"/></label>
+    <label>Тип срока<select v-model="deadlineType"><option value="user_task">Моя задача</option><option value="tax">Налоговый срок</option><option value="reporting">Отчётность</option><option value="legal">Срок по законодательству</option><option value="other">Другое</option></select></label>
     <label>Срок<input v-model="dueAt" type="datetime-local" required/></label>
     <div class="task-create-actions"><button type="button" class="text-button" @click="addOpen=false">Отмена</button><button type="submit" class="primary-button" :disabled="saving">{{saving?"Сохраняем…":"Сохранить задачу"}}</button></div>
   </form>
@@ -114,7 +116,7 @@ async function createDeadline(){
 .tasks-panel .owner-section-heading p:not(.eyebrow){margin:5px 0 0;font-size:12px}
 .task-create-form{padding:16px;display:grid;gap:10px}
 .task-create-form label,.dismiss-reason label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
-.task-create-form input,.task-create-form textarea,.dismiss-reason textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px}
+.task-create-form input,.task-create-form select,.task-create-form textarea,.dismiss-reason textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px}
 .task-create-actions,.task-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .task-view-switch{display:flex;gap:5px}.task-view-switch button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:11px}.task-view-switch button.active{background:var(--surface-2);color:var(--text);border-color:var(--accent)}
 .task-calendar{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
