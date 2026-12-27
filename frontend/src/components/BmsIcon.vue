@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 import {
-  Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, Database,
+  Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, CheckCircle, ChevronLeft, Database,
   ChevronRight, CircleAlert, CircleHelp, FileText, LayoutDashboard, LogOut, Moon,
   Plus, RadioTower, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, ShoppingBag, SlidersHorizontal,
   Sun,
@@ -18,6 +18,7 @@ const icons: Record<string, Component> = {
   "arrow-up-right": ArrowUpRight,
   database: Database,
   "alert-circle": CircleAlert,
+  "check-circle": CheckCircle,
   plus: Plus,
   "book-open": BookOpen,
   building: Building2,
