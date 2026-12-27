@@ -117,8 +117,45 @@ def evaluate_document_applicability(
 
     document_law = getattr(document, "law_code", None) or getattr(document, "procurement_law", None)
     selected_law = profile["procurement_law"]
-    if document_law and selected_law and selected_law != "both" and selected_law != document_law:
-        return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+    if document_law in {"44_fz", "223_fz"}:
+        participation = profile["procurement_participation"]
+        if participation in {None, "", "unknown"}:
+            return {
+                "status": "insufficient_data",
+                "status_label": STATUS_LABELS["insufficient_data"],
+                "score": 0,
+                "matched_rules": [],
+                "missing_fields": ["участие в закупках"],
+                "match_reasons": [],
+            }
+        if participation not in {"planning", "participating"}:
+            return {
+                "status": "not_relevant",
+                "status_label": STATUS_LABELS["not_relevant"],
+                "score": 0,
+                "matched_rules": [],
+                "missing_fields": [],
+                "match_reasons": ["Бизнес не планирует участвовать и не участвует в закупках."],
+            }
+        if not selected_law:
+            return {
+                "status": "insufficient_data",
+                "status_label": STATUS_LABELS["insufficient_data"],
+                "score": 0,
+                "matched_rules": [],
+                "missing_fields": ["выбранный закон о закупках"],
+                "match_reasons": [],
+            }
+        selected_laws = {"44_fz", "223_fz"} if selected_law == "both" else {selected_law}
+        if document_law not in selected_laws:
+            return {
+                "status": "not_relevant",
+                "status_label": STATUS_LABELS["not_relevant"],
+                "score": 0,
+                "matched_rules": [],
+                "missing_fields": [],
+                "match_reasons": ["Документ относится к закону, который не выбран в профиле закупок."],
+            }
 
     document_forms = list(getattr(document, "legal_forms", []) or [])
     if document_forms and profile["legal_form"] not in document_forms:
