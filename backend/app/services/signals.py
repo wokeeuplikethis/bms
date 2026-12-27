@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.applicability import ApplicabilityResult
@@ -220,7 +221,7 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
                 LegalDocument, LegalDocument.id == LegalChange.document_id
             ).join(LawSource, LawSource.id == LegalDocument.source_id).filter(
                 LegalDocument.document_type == "normative_base_text",
-                __import__("sqlalchemy").or_(*law_conditions),
+                or_(*law_conditions),
             ).all()
             for change, document, source_name in changes:
                 due_at = datetime.combine(change.effective_from, time.min, tzinfo=timezone.utc) if change.effective_from else None
