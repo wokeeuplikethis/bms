@@ -493,6 +493,9 @@ def list_business_legal_changes(
             "is_verified": change.is_verified,
             "verified_at": change.verified_at,
             "verification_note": change.verification_note,
+            "review_status": change.review_status,
+            "reviewed_at": change.reviewed_at,
+            "review_note": change.review_note,
             "detected_at": change.detected_at,
         })
     return results
@@ -539,6 +542,9 @@ def list_legal_changes_for_review(
         "is_verified": change.is_verified,
         "verified_at": change.verified_at,
         "verification_note": change.verification_note,
+        "review_status": change.review_status,
+        "reviewed_at": change.reviewed_at,
+        "review_note": change.review_note,
         "detected_at": change.detected_at,
     } for change, document, source_name in rows]
 
@@ -578,17 +584,17 @@ def verify_legal_change(
     change = db.query(LegalChange).filter(LegalChange.id == change_id).first()
     if change is None:
         raise HTTPException(status_code=404, detail="Legal change not found")
-    note = payload.verification_note.strip() if payload.verification_note else None
-    if payload.is_verified and (note is None or len(note) < 10):
-        raise HTTPException(
-            status_code=422,
-            detail="Для подтверждения укажите основание проверки (не менее 10 символов).",
-        )
-    change.is_verified = payload.is_verified
-    record_admin_audit(db, user.id, "legal_change.verified" if payload.is_verified else "legal_change.unverified", "legal_change", str(change.id), {"document_id": str(change.document_id), "section_path": change.section_path, "verification_note": note})
+    note = payload.review_note.strip()
+    now = datetime.now(timezone.utc)
+    change.review_status = payload.decision
+    change.review_note = note
+    change.reviewed_by_user_id = user.id
+    change.reviewed_at = now
+    change.is_verified = payload.decision == "confirmed"
     change.verification_note = note
-    change.verified_by_user_id = user.id if payload.is_verified else None
-    change.verified_at = datetime.now(timezone.utc) if payload.is_verified else None
+    change.verified_by_user_id = user.id if change.is_verified else None
+    change.verified_at = now if change.is_verified else None
+    record_admin_audit(db, user.id, "legal_change.reviewed", "legal_change", str(change.id), {"document_id": str(change.document_id), "section_path": change.section_path, "decision": payload.decision, "review_note": note})
     db.commit()
     db.refresh(change)
     return {
@@ -596,4 +602,7 @@ def verify_legal_change(
         "is_verified": change.is_verified,
         "verified_at": change.verified_at,
         "verification_note": change.verification_note,
+        "review_status": change.review_status,
+        "reviewed_at": change.reviewed_at,
+        "review_note": change.review_note,
     }
