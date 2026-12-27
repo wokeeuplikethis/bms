@@ -109,11 +109,11 @@ def list_business_notices(
         ProcurementNotice.published_at.desc().nullslast(),
     ).limit(1000).all()
 
-    wanted_codes = {str(code).strip() for code in profile.okpd2_codes if str(code).strip()}
+    wanted_codes = [str(code).strip() for code in profile.okpd2_codes if str(code).strip()]
     items = []
     for notice in rows:
         notice_codes = {str(code).strip() for code in (notice.okpd2_codes or []) if str(code).strip()}
-        matched_codes = sorted(wanted_codes.intersection(notice_codes))
+        matched_codes = sorted(code for code in notice_codes if any(code == selected or code.startswith(selected + ".") for selected in wanted_codes))
         if not matched_codes:
             continue
         if notice.application_deadline and notice.application_deadline < now:
