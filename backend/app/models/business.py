@@ -12,6 +12,7 @@ class Business(Base):
     legal_form: Mapped[str] = mapped_column(String(24))
     display_name: Mapped[str] = mapped_column(String(250))
     country_code: Mapped[str] = mapped_column(String(2), default="RU", server_default="RU")
+    region_territory_code: Mapped[str | None] = mapped_column(String(32), ForeignKey("territories.code", ondelete="SET NULL"), nullable=True)
     region_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
     municipality_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     municipality: Mapped[str | None] = mapped_column(String(160), nullable=True)
