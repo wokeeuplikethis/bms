@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 from difflib import SequenceMatcher
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.legislation import LegalDocument
@@ -133,7 +134,7 @@ def store_legal_snapshot(
     legal_status: str = "unverified",
 ) -> dict:
     """Persist an immutable source snapshot, structural chunks and mechanical diffs."""
-    if legal_status not in {"in_force", "repealed", "project", "unverified"}:
+    if legal_status not in {"in_force", "not_yet_in_force", "repealed", "project", "unverified"}:
         raise ValueError("Unsupported legal status")
     document = db.get(LegalDocument, document_id)
     if document is None:
@@ -148,11 +149,53 @@ def store_legal_snapshot(
         LegalDocumentVersion.content_hash == content_hash,
     ).first()
     if existing is not None:
+        # The text snapshot is immutable; only its applicability metadata can advance
+        # when a scheduled edition becomes the current official edition.
+        if not (existing.legal_status == "in_force" and legal_status == "not_yet_in_force"):
+            if version_label:
+                existing.version_label = version_label
+            if effective_from and (
+                existing.effective_from is None or effective_from < existing.effective_from
+            ):
+                existing.effective_from = effective_from
+            existing.effective_to = effective_to
+            existing.legal_status = legal_status
+            existing.source_url = source_url
+            db.query(LegalChunk).filter(
+                LegalChunk.version_id == existing.id
+            ).update({
+                LegalChunk.effective_from: existing.effective_from,
+                LegalChunk.effective_to: existing.effective_to,
+                LegalChunk.legal_status: existing.legal_status,
+                LegalChunk.source_url: source_url,
+            }, synchronize_session=False)
+        db.flush()
         return {"created": False, "version_id": str(existing.id), "chunks": 0, "changes": 0}
 
-    previous = db.query(LegalDocumentVersion).filter(
+    previous_query = db.query(LegalDocumentVersion).filter(
         LegalDocumentVersion.document_id == document_id
-    ).order_by(LegalDocumentVersion.retrieved_at.desc()).first()
+    )
+    if effective_from is not None:
+        previous_query = previous_query.filter(
+            or_(
+                LegalDocumentVersion.effective_from.is_(None),
+                LegalDocumentVersion.effective_from <= effective_from,
+            )
+        )
+    previous = previous_query.order_by(
+        LegalDocumentVersion.effective_from.desc().nullslast(),
+        LegalDocumentVersion.retrieved_at.desc(),
+    ).first()
+    if (
+        previous is not None
+        and previous.effective_from is not None
+        and effective_from is not None
+        and previous.effective_from < effective_from
+    ):
+        previous.effective_to = effective_from - timedelta(days=1)
+        db.query(LegalChunk).filter(
+            LegalChunk.version_id == previous.id
+        ).update({LegalChunk.effective_to: previous.effective_to}, synchronize_session=False)
 
     version = LegalDocumentVersion(
         document_id=document_id,
