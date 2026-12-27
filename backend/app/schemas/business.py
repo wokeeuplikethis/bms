@@ -1,6 +1,6 @@
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 LegalForm = Literal["IP", "LEGAL_ENTITY"]
 
@@ -29,3 +29,26 @@ class BusinessResponse(BaseModel):
     tax_regime: str | None
     has_employees: bool | None
     model_config = {"from_attributes": True}
+
+class OkvedSearchResult(BaseModel):
+    code: str
+    name: str
+    model_config = {"from_attributes": True}
+
+class BusinessOkvedItem(BaseModel):
+    code: str
+    name: str
+    is_primary: bool
+
+class BusinessOkvedUpdate(BaseModel):
+    codes: list[str] = Field(max_length=100)
+
+    @model_validator(mode="after")
+    def unique_codes(self):
+        normalized = [code.strip() for code in self.codes]
+        if any(not code for code in normalized):
+            raise ValueError("Код ОКВЭД не может быть пустым")
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("Коды ОКВЭД не должны повторяться")
+        self.codes = normalized
+        return self
