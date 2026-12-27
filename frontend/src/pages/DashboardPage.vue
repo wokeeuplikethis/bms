@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { api, type Business, type BusinessPayload, type User } from "../services/api";
+import { api, type Business, type BusinessPayload, type User, type Territory } from "../services/api";
 import OkvedEditor from "../components/OkvedEditor.vue";
 import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
 import Okpd2CatalogImport from "../components/Okpd2CatalogImport.vue";
@@ -30,7 +30,14 @@ const editingId = ref<string | null>(null);
 const legalForm = ref<"IP" | "LEGAL_ENTITY">("IP");
 const displayName = ref("");
 const regionCode = ref("");
+const municipalityCode = ref("");
 const municipality = ref("");
+const municipalityQuery = ref("");
+const regionOptions = ref<Territory[]>([]);
+const municipalityOptions = ref<Territory[]>([]);
+const territoryLoading = ref(false);
+const territoryError = ref("");
+let territorySearchSequence = 0;
 const taxRegime = ref("");
 const hasEmployees = ref<"unknown" | "yes" | "no">("unknown");
 const dark = ref(localStorage.getItem("bms-theme") !== "light");
@@ -46,27 +53,69 @@ function resetForm() {
   legalForm.value = "IP";
   displayName.value = "";
   regionCode.value = "";
+  municipalityCode.value = "";
   municipality.value = "";
+  municipalityQuery.value = "";
+  municipalityOptions.value = [];
+  territoryError.value = "";
   taxRegime.value = "";
   hasEmployees.value = "unknown";
   error.value = "";
 }
 
+async function loadRegions() {
+  territoryError.value = "";
+  try { regionOptions.value = await api.territories("region"); }
+  catch (e) { territoryError.value = e instanceof Error ? e.message : "Не удалось загрузить справочник регионов"; }
+}
+async function searchMunicipalities() {
+  const sequence = ++territorySearchSequence;
+  const query = municipalityQuery.value.trim();
+  municipalityCode.value = "";
+  municipality.value = "";
+  if (!regionCode.value || query.length < 2) { municipalityOptions.value = []; return; }
+  territoryLoading.value = true;
+  try {
+    const found = await api.territories("municipality", query, regionCode.value);
+    if (sequence === territorySearchSequence && query === municipalityQuery.value.trim()) municipalityOptions.value = found;
+  } catch (e) {
+    if (sequence === territorySearchSequence) territoryError.value = e instanceof Error ? e.message : "Не удалось найти муниципальное образование";
+  } finally {
+    if (sequence === territorySearchSequence) territoryLoading.value = false;
+  }
+}
+function selectMunicipality(item: Territory) {
+  municipalityCode.value = item.code;
+  municipality.value = item.name;
+  municipalityQuery.value = item.name;
+  municipalityOptions.value = [];
+  territoryError.value = "";
+}
+function changeRegion() {
+  municipalityCode.value = "";
+  municipality.value = "";
+  municipalityQuery.value = "";
+  municipalityOptions.value = [];
+}
 function openCreateForm() {
   resetForm();
   showForm.value = true;
+  void loadRegions();
 }
 
 function openEditForm(business: Business) {
   editingId.value = business.id;
   legalForm.value = business.legal_form;
   displayName.value = business.display_name;
-  regionCode.value = business.region_code ?? "";
+  regionCode.value = business.region_territory_code ?? "";
+  municipalityCode.value = business.municipality_code ?? "";
   municipality.value = business.municipality ?? "";
+  municipalityQuery.value = business.municipality ?? "";
   taxRegime.value = business.tax_regime ?? "";
   hasEmployees.value = business.has_employees === null ? "unknown" : business.has_employees ? "yes" : "no";
   error.value = "";
   showForm.value = true;
+  void loadRegions();
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
@@ -116,7 +165,10 @@ async function saveBusiness() {
   const payload: BusinessPayload = {
     legal_form: legalForm.value,
     display_name: displayName.value.trim(),
-    region_code: regionCode.value.trim() || null,
+    country_code: "RU",
+    region_code: regionCode.value || null,
+    region_territory_code: regionCode.value || null,
+    municipality_code: municipalityCode.value || null,
     municipality: municipality.value.trim() || null,
     tax_regime: taxRegime.value || null,
     has_employees: hasEmployees.value === "unknown" ? null : hasEmployees.value === "yes",
@@ -271,14 +323,26 @@ onMounted(() => {
         <div class="form-grid">
           <label>
             Регион
-            <input v-model="regionCode" maxlength="16" placeholder="Например, 77 или Москва" />
-            <span class="field-hint">Пока можно указать код региона или название.</span>
+            <select v-model="regionCode" @change="changeRegion">
+              <option value="">Выберите регион из справочника</option>
+              <option v-for="item in regionOptions" :key="item.code" :value="item.code">{{ item.name }}</option>
+            </select>
+            <span class="field-hint">Используется официальный код территории Росстата.</span>
           </label>
           <label>
-            Город / муниципалитет
-            <input v-model="municipality" maxlength="160" placeholder="Например, Москва" />
+            Муниципальное образование
+            <input v-model="municipalityQuery" :disabled="!regionCode" maxlength="160" placeholder="Начните вводить название" @input="searchMunicipalities" />
+            <span v-if="municipalityCode" class="field-hint">Выбрано: {{ municipality }} · {{ municipalityCode }}</span>
+            <span v-else-if="municipality" class="field-hint">Старое значение «{{ municipality }}» не сопоставлено со справочником и пока не участвует в территориальном отборе.</span>
+            <span v-else class="field-hint">Сначала выберите регион, затем выберите муниципалитет из результатов.</span>
+            <div v-if="territoryLoading" class="field-hint">Ищем в справочнике…</div>
+            <div v-if="municipalityOptions.length" class="territory-options">
+              <button v-for="item in municipalityOptions" :key="item.code" type="button" class="territory-option" @click="selectMunicipality(item)">{{ item.name }} <span>{{ item.code }}</span></button>
+            </div>
           </label>
         </div>
+        <p v-if="!regionOptions.length && !territoryError" class="field-hint">Справочник территорий пока не загружен. Администратор может обновить его в разделе «Справочники».</p>
+        <p v-if="territoryError" class="error">{{ territoryError }}</p>
 
         <label>
           Налоговый режим
