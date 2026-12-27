@@ -8,7 +8,8 @@ const upcoming=computed(()=>props.signals.filter(s=>s.due_at&&s.status!=="comple
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Без установленного срока";}
 function verification(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Данные первоисточника":value==="rejected"?"Отклонено":"Требует проверки";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
-function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. `;}
+function confidenceExplanation(signal:BusinessSignal){const b=signal.confidence_breakdown;return `Профиль ${Number(b.profile_completeness??0)} × ${Number(b.profile_completeness_weight??0)} + совпадение ${Number(b.match_quality??0)} × ${Number(b.match_quality_weight??0)} + проверка ${Number(b.verification??0)} × ${Number(b.verification_weight??0)} = ${signal.confidence}.`;}
 </script>
 <template>
 <section class="owner-section today-panel">
@@ -25,7 +26,7 @@ function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdow
       <div class="today-explanation"><strong>Что произошло</strong><p>{{signal.what_happened}}</p></div>
       <div class="today-explanation"><strong>Почему это важно</strong><p>{{signal.why_relevant}}</p></div>
       <div class="today-action-next"><strong>Что сделать</strong><p>{{signal.recommended_action}}</p></div>
-      <details class="today-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p></details>
+      <details class="today-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p><p>{{confidenceExplanation(signal)}}</p></details>
       <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
     </article>
   </div>
