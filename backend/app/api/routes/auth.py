@@ -1,0 +1,47 @@
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy.orm import Session
+from app.api.deps import get_current_session, get_current_user, require_csrf
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.security import create_session, hash_password, verify_password
+from app.models.identity import User, UserSession
+from app.schemas.auth import AuthResponse, LoginRequest, SetupRequest, UserResponse
+
+router = APIRouter(prefix="/auth", tags=["authentication"])
+
+def set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(key="bms_session", value=token, httponly=True, secure=settings.cookie_secure, samesite="lax", max_age=settings.session_ttl_hours * 3600, path="/")
+
+@router.post("/setup", response_model=AuthResponse, status_code=201)
+def setup(payload: SetupRequest, response: Response, db: Session = Depends(get_db)):
+    if not settings.setup_token or not secrets.compare_digest(payload.setup_token, settings.setup_token):
+        raise HTTPException(status_code=403, detail="Initial setup is not enabled or token is invalid")
+    if db.query(User).count():
+        raise HTTPException(status_code=409, detail="Initial account already exists")
+    user = User(email=payload.email.lower(), password_hash=hash_password(payload.password), role="admin")
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token, csrf = create_session(db, user)
+    set_session_cookie(response, token)
+    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
+
+@router.post("/login", response_model=AuthResponse)
+def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    if not user or not user.is_active or not verify_password(user.password_hash, payload.password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    token, csrf = create_session(db, user)
+    set_session_cookie(response, token)
+    return AuthResponse(user=UserResponse(id=str(user.id), email=user.email, role=user.role), csrf_token=csrf)
+
+@router.get("/me", response_model=UserResponse)
+def me(user: User = Depends(get_current_user)):
+    return UserResponse(id=str(user.id), email=user.email, role=user.role)
+
+@router.post("/logout", status_code=204)
+def logout(response: Response, context: tuple[User, UserSession] = Depends(get_current_session), user: User = Depends(require_csrf), db: Session = Depends(get_db)):
+    db.delete(context[1])
+    db.commit()
+    response.delete_cookie("bms_session", path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
