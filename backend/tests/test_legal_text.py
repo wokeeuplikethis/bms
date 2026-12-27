@@ -57,3 +57,17 @@ def test_split_preserves_repeated_article_part_paths_without_unique_key_collisio
     assert len(paths) == len(set(paths))
     assert "article:31:part:11" in paths
     assert "article:31:part:11:occurrence:2" in paths
+
+
+
+def test_diff_legal_sections_recognizes_renumbered_fragment_as_moved():
+    before = "Заказчик размещает извещение о закупке в единой информационной системе и обеспечивает свободный доступ участников к документации в установленном порядке."
+    after = "Заказчик размещает извещение о закупке в единой информационной системе и обеспечивает свободный доступ участников к документации в установленном порядке."
+    changes = diff_legal_sections(
+        [{"section_path": "article:12:part:4", "content": before}],
+        [{"section_path": "article:13:part:2", "content": after}],
+    )
+    assert len(changes) == 1
+    assert changes[0]["change_type"] == "moved"
+    assert changes[0]["previous_section_path"] == "article:12:part:4"
+    assert changes[0]["section_path"] == "article:13:part:2"
