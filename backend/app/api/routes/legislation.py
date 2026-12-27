@@ -69,6 +69,12 @@ class DocumentApplicabilityPayload(BaseModel):
 
     @model_validator(mode="after")
     def normalize_classification(self):
+        if self.law_code and self.procurement_law and self.law_code != self.procurement_law:
+            raise ValueError("Код закона и закон закупки должны совпадать")
+        if self.law_code is None and self.procurement_law is not None:
+            self.law_code = self.procurement_law
+        if self.procurement_law is None and self.law_code is not None:
+            self.procurement_law = self.law_code
         self.topics = list(dict.fromkeys(item.strip() for item in self.topics if item.strip()))[:30]
         if self.territory_level == "federal":
             self.territory_code = "RU"
