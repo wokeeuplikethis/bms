@@ -9,7 +9,7 @@ from app.models.okpd2 import Okpd2Code
 from app.services.okpd2_import import catalog_metadata, import_okpd2_csv, import_okpd2_xlsx_supplement
 
 router = APIRouter(prefix="/okpd2", tags=["OKPD2"])
-MAX_CATALOG_BYTES = 5 * 1024 * 1024
+MAX_CATALOG_BYTES = 10 * 1024 * 1024
 
 
 def _require_admin(user: User) -> None:
@@ -52,7 +52,7 @@ async def upload_okpd2_catalog(
     _require_admin(user)
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_CATALOG_BYTES:
-        raise HTTPException(status_code=413, detail="Файл каталога превышает 5 МБ")
+        raise HTTPException(status_code=413, detail="Файл каталога превышает 10 МБ")
     raw = await request.body()
     if not raw or len(raw) > MAX_CATALOG_BYTES:
         raise HTTPException(status_code=413, detail="Файл пуст или превышает 5 МБ")
