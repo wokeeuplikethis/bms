@@ -67,80 +67,112 @@ def parse_oktmo_csv(payload: bytes) -> list[dict]:
     if decoded is None:
         raise ValueError("Не удалось определить кодировку официального файла ОКТМО")
 
-    sample = decoded[:8192]
-    try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
-    except csv.Error:
-        dialect = csv.excel
-        if sample.count(";") > sample.count(","):
-            dialect.delimiter = ";"
-    reader = csv.DictReader(io.StringIO(decoded), dialect=dialect)
-    headers = reader.fieldnames or []
+    # Росстат publishes the OKTMO classifier as a headerless, semicolon-separated
+    # table. The first four columns are code components, column 6 is the section
+    # (1 = municipal formations, 2 = settlements), and column 7 is the name.
+    records = list(csv.reader(io.StringIO(decoded), delimiter=";"))
+    if not records:
+        raise ValueError("Файл ОКТМО не содержит строк")
+
+    # Also accept the normalized/header-based format used by test fixtures and
+    # potential future Rosstat exports.
+    headers = records[0]
     code_col = _column(headers, {
         "oktmo", "код октмо", "код по октмо", "код октмо муниципального образования",
-        "код по общероссийскому классификатору территорий муниципальных образований",
     })
     name_col = _column(headers, {
         "municipality", "наименование муниципального образования", "муниципальное образование",
         "name", "наименование", "наименование объекта",
     })
-    region_name_col = _column(headers, {
-        "region", "субъект рф", "наименование субъекта рф",
-        "наименование субъекта российской федерации", "region name",
-    })
-    region_code_col = _column(headers, {
-        "region_code", "federal_subject_code", "код субъекта рф",
-        "код субъекта российской федерации", "код региона", "region code",
-    })
-    start_col = _column(headers, {
-        "дата начала действия", "дата включения записи", "дата введения",
-        "дата начала", "odate_start", "date start",
-    })
-    end_col = _column(headers, {
-        "odate_end", "дата окончания действия", "дата исключения записи",
-        "дата отмены", "дата окончания", "date end",
-    })
-    if not code_col or not name_col:
-        raise ValueError("В файле ОКТМО не найдены обязательные столбцы кода и наименования")
-
-    today = date.today()
-    parsed: dict[str, dict] = {}
-    for row in reader:
-        code = _digits(row.get(code_col))
-        name = re.sub(r"\s+", " ", (row.get(name_col) or "").strip())
-        # The first section of ОКТМО contains municipal formations (8 digits).
-        # The 11-digit second section contains settlements, which are not the
-        # municipality level used for regional applicability.
-        if len(code) != 8 or not name:
-            continue
-        start_date = _parse_date(row.get(start_col)) if start_col else None
-        end_date = _parse_date(row.get(end_col)) if end_col else None
-        if start_date and start_date > today:
-            continue
-        if end_date and end_date < today:
-            continue
-        region_code = _digits(row.get(region_code_col)) if region_code_col else code[:2]
-        region_name = re.sub(r"\s+", " ", (row.get(region_name_col) or "").strip()) if region_name_col else ""
-        if len(region_code) < 2:
-            region_code = code[:2]
-        region_code = region_code[:2]
-        current = parsed.get(code)
-        # Keep the latest valid row if the source contains duplicate historical rows.
-        if current is None or (start_date or date.min) >= current.get("_start_date", date.min):
+    if code_col and name_col:
+        reader = csv.DictReader(io.StringIO(decoded), delimiter=";")
+        region_name_col = _column(headers, {
+            "region", "субъект рф", "наименование субъекта рф",
+            "наименование субъекта российской федерации", "region name",
+        })
+        region_code_col = _column(headers, {
+            "region_code", "federal_subject_code", "код субъекта рф",
+            "код субъекта российской федерации", "код региона", "region code",
+        })
+        start_col = _column(headers, {
+            "дата начала действия", "дата включения записи", "дата введения",
+            "дата начала", "odate_start", "date start",
+        })
+        end_col = _column(headers, {
+            "odate_end", "дата окончания действия", "дата исключения записи",
+            "дата отмены", "дата окончания", "date end",
+        })
+        today = date.today()
+        parsed: dict[str, dict] = {}
+        for row in reader:
+            code = _digits(row.get(code_col))
+            name = re.sub(r"\s+", " ", (row.get(name_col) or "").strip())
+            if len(code) != 8 or not name:
+                continue
+            start_date = _parse_date(row.get(start_col)) if start_col else None
+            end_date = _parse_date(row.get(end_col)) if end_col else None
+            if start_date and start_date > today:
+                continue
+            if end_date and end_date < today:
+                continue
+            region_code = _digits(row.get(region_code_col)) if region_code_col else code[:2]
+            region_name = re.sub(r"\s+", " ", (row.get(region_name_col) or "").strip()) if region_name_col else ""
+            if len(region_code) < 2:
+                region_code = code[:2]
             parsed[code] = {
-                "code": code,
-                "name": name,
-                "region_code": region_code,
+                "code": code, "name": name, "region_code": region_code[:2],
                 "region_name": region_name,
-                "_start_date": start_date or date.min,
             }
+        if parsed:
+            return list(parsed.values())
 
-    rows = list(parsed.values())
-    for item in rows:
-        item.pop("_start_date", None)
-    if not rows:
-        raise ValueError("В официальном файле не найдены действующие муниципальные записи ОКТМО ожидаемого формата")
-    return rows
+    region_names: dict[str, str] = {}
+    municipality_rows: dict[str, dict] = {}
+    category_prefixes = (
+        "муниципальные округа ", "муниципальные районы ", "городские округа ",
+        "внутригородские муниципальные образования ", "сельские поселения ",
+        "городские поселения ", "муниципальные образования ",
+    )
+    for row in records:
+        if len(row) < 7:
+            continue
+        parts = [_digits(row[index]) for index in range(4)]
+        region_code, group_code, subgroup_code, settlement_code = parts
+        section = _digits(row[5])
+        name = re.sub(r"\s+", " ", (row[6] or "").strip())
+        if len(region_code) != 2 or section != "1" or not name:
+            continue
+
+        if group_code == "000" and subgroup_code == "000" and settlement_code == "000":
+            prefix = "Муниципальные образования "
+            if name.casefold().startswith(prefix.casefold()):
+                region_name = name[len(prefix):].strip()
+                if region_name:
+                    region_names[region_code] = region_name
+            continue
+
+        code = region_code + group_code.zfill(3) + subgroup_code.zfill(3)
+        if len(code) != 8 or settlement_code != "000":
+            continue
+        normalized_name = name.lstrip("-–— ").strip()
+        folded_name = normalized_name.casefold()
+        if normalized_name.endswith("/") or folded_name.startswith(category_prefixes):
+            continue
+        if not any(ch.isalpha() for ch in normalized_name):
+            continue
+        municipality_rows[code] = {
+            "code": code,
+            "name": normalized_name,
+            "region_code": region_code,
+        }
+
+    parsed = []
+    for item in municipality_rows.values():
+        item["region_name"] = region_names.get(item["region_code"], "")
+        parsed.append(item)
+    if not parsed:
+        raise ValueError("В официальном файле не найдены записи муниципальных образований ОКТМО")
+    return sorted(parsed, key=lambda item: item["code"])
 
 
 def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_PAGE) -> dict:
