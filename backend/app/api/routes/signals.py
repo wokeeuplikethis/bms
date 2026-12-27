@@ -109,7 +109,7 @@ def create_business_deadline(
         due_at=due_at,
         source_url=payload.source_url,
         source_label=payload.source_label or "Задача бизнеса",
-        is_verified=bool(payload.source_url),
+        is_verified=False,
     )
     db.add(deadline)
     db.flush()
