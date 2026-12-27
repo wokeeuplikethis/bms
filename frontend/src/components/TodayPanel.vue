@@ -4,6 +4,7 @@ import type { BusinessSignal } from "../services/api";
 const props=defineProps<{signals:BusinessSignal[];dataStatus:Array<{kind:string;label:string}>;loading:boolean;error:string}>();
 const emit=defineEmits<{openTasks:[]}>();
 const actions=computed(()=>props.signals.filter(s=>s.status==="new"||s.status==="in_progress").sort((a,b)=>b.significance-a.significance).slice(0,5));
+const upcoming=computed(()=>props.signals.filter(s=>s.due_at&&s.status!=="completed"&&s.status!=="not_relevant").sort((a,b)=>new Date(a.due_at!).getTime()-new Date(b.due_at!).getTime()).slice(0,5));
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Без установленного срока";}
 function verification(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Данные первоисточника":value==="rejected"?"Отклонено":"Требует проверки";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
@@ -28,6 +29,15 @@ function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdow
       <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
     </article>
   </div>
+  <div class="upcoming-deadlines">
+    <h3>Ближайшие сроки</h3>
+    <div v-if="upcoming.length" class="upcoming-deadline-list">
+      <div v-for="signal in upcoming" :key="signal.id" class="panel upcoming-deadline">
+        <span>{{formatDate(signal.due_at)}}</span><strong>{{signal.title}}</strong>
+      </div>
+    </div>
+    <p v-else class="muted">Ближайшие сроки пока не определены.</p>
+  </div>
 </section>
 </template>
 <style scoped>
@@ -47,7 +57,7 @@ function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdow
 .today-explanation p,.today-action-next p{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--muted)}
 .today-action-next{padding:10px 12px;border-radius:9px;background:var(--surface-2)}
 .today-action a{font-size:12px;color:var(--text);text-decoration:none}.today-score-details{font-size:11px;color:var(--muted)}.today-score-details summary{cursor:pointer}.today-score-details p{margin:5px 0;line-height:1.5}
-.today-empty{padding:20px;display:grid;gap:8px}
+.upcoming-deadlines{display:grid;gap:9px}.upcoming-deadlines h3{margin:0;font-size:14px}.upcoming-deadline-list{display:grid;gap:6px}.upcoming-deadline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px}.upcoming-deadline span{font-size:11px;color:var(--muted)}.upcoming-deadline strong{font-size:12px;text-align:right}.today-empty{padding:20px;display:grid;gap:8px}
 .today-empty p{margin:0;font-size:12px}
 @media(max-width:600px){.today-panel .owner-section-heading{flex-direction:column}.today-panel .owner-section-heading button{width:100%}}
 </style>
