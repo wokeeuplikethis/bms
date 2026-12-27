@@ -43,4 +43,14 @@ export const api = {
   okved: (businessId:string) => request<OkvedItem[]>(`/businesses/${businessId}/okved`),
   searchOkved: (q:string) => request<Pick<OkvedItem,"code"|"name">[]>(`/okved/search?q=${encodeURIComponent(q)}`),
   saveOkved: (businessId:string,codes:string[]) => request<OkvedItem[]>(`/businesses/${businessId}/okved`,{method:"PUT",body:JSON.stringify({codes})}),
+  uploadOkvedCatalog: async (file: File) => {
+    const headers = new Headers({ "Content-Type": "text/csv" });
+    if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
+    const response = await fetch(`${API_BASE}/okved/import`, { method: "POST", headers, body: file, credentials: "include" });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.detail ?? `Request failed (${response.status})`);
+    }
+    return response.json() as Promise<{ imported: number; total: number }>;
+  },
 };
