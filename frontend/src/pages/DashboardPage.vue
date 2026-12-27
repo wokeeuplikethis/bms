@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { api, type Business, type BusinessPayload, type User, type Territory } from "../services/api";
 import OkvedEditor from "../components/OkvedEditor.vue";
