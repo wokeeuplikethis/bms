@@ -292,7 +292,7 @@ async function loadWorkspace() {
   await loadSignals();
 }
 onMounted(loadWorkspace);
-watch(() => props.business.id, loadWorkspace);
+watch(() => props.business, loadWorkspace, { deep: true });
 watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks" || section === "digest") loadRisks(); if (section === "today" || section === "tasks") loadSignals(); });
 </script>
 
