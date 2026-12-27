@@ -1,4 +1,5 @@
 import json
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -11,6 +12,8 @@ from app.models.business import Business, BusinessOkved, OkvedCode
 from app.models.identity import User
 from app.schemas.business import BusinessOkvedItem, BusinessOkvedUpdate, OkvedSearchResult
 from app.services.okved_import import catalog_metadata, import_okved_rows, parse_okved_csv
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["OKVED"])
 MAX_CATALOG_BYTES = 5 * 1024 * 1024
@@ -113,29 +116,70 @@ def replace_business_okved(
 ):
     business = db.query(Business).filter(
         Business.id == business_id, Business.owner_user_id == user.id
-    ).first()
+    ).with_for_update().first()
     if not business:
         raise HTTPException(status_code=404, detail="Business profile not found")
-    if not payload.codes:
-        db.query(BusinessOkved).filter(BusinessOkved.business_id == business_id).delete()
-        db.commit()
-        return []
 
-    codes = db.query(OkvedCode).filter(
-        OkvedCode.code.in_(payload.codes), OkvedCode.is_active.is_(True)
-    ).all()
-    by_code = {item.code: item for item in codes}
-    missing = [code for code in payload.codes if code not in by_code]
+    requested_codes = payload.codes
+    catalog_rows = db.query(OkvedCode).filter(
+        OkvedCode.code.in_(requested_codes), OkvedCode.is_active.is_(True)
+    ).all() if requested_codes else []
+    by_code = {item.code: item for item in catalog_rows}
+    missing = [code for code in requested_codes if code not in by_code]
     if missing:
         raise HTTPException(status_code=422, detail=f"Неизвестные или неактивные коды: {', '.join(missing)}")
 
-    db.query(BusinessOkved).filter(BusinessOkved.business_id == business_id).delete()
-    db.add_all([
-        BusinessOkved(business_id=business_id, okved_code=code, is_primary=(index == 0))
-        for index, code in enumerate(payload.codes)
-    ])
-    db.commit()
-    return [
-        {"code": code, "name": by_code[code].name, "is_primary": index == 0}
-        for index, code in enumerate(payload.codes)
-    ]
+    try:
+        # Locking the business row above serializes concurrent edits for this profile.
+        db.query(BusinessOkved).filter(
+            BusinessOkved.business_id == business_id
+        ).delete(synchronize_session=False)
+        db.add_all([
+            BusinessOkved(
+                business_id=business_id,
+                okved_code=code,
+                is_primary=(index == 0),
+            )
+            for index, code in enumerate(requested_codes)
+        ])
+
+        # SessionLocal uses autoflush=False, so explicitly flush and verify the
+        # exact replacement set before acknowledging the save to the client.
+        db.flush()
+        persisted = db.query(BusinessOkved).filter(
+            BusinessOkved.business_id == business_id
+        ).all()
+        persisted_codes = {item.okved_code for item in persisted}
+        if persisted_codes != set(requested_codes) or len(persisted) != len(requested_codes):
+            raise RuntimeError("The persisted OKVED set does not match the requested set")
+
+        db.commit()
+
+        # Read back after commit; the API must never report success for an
+        # update that was not visible from a fresh transaction.
+        confirmed = db.query(BusinessOkved).filter(
+            BusinessOkved.business_id == business_id
+        ).all()
+        confirmed_codes = {item.okved_code for item in confirmed}
+        if confirmed_codes != set(requested_codes) or len(confirmed) != len(requested_codes):
+            raise RuntimeError("The committed OKVED set could not be confirmed")
+
+        logger.info(
+            "Business OKVED saved: business_id=%s requested=%s persisted=%s",
+            business_id, len(requested_codes), len(confirmed),
+        )
+        return [
+            {
+                "code": code,
+                "name": by_code[code].name,
+                "is_primary": index == 0,
+            }
+            for index, code in enumerate(requested_codes)
+        ]
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Failed to persist business OKVED: business_id=%s", business_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Не удалось подтвердить сохранение видов деятельности. Изменения отменены; попробуйте ещё раз.",
+        ) from exc
