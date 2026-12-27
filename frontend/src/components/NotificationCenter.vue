@@ -7,7 +7,7 @@ const open = ref(false);
 const loading = ref(false);
 const error = ref("");
 const feed = ref<NotificationFeed|null>(null);
-const preferences = ref<NotificationPreferences>({ weekly_digest_enabled:true, urgent_risks_enabled:true });
+const preferences = ref<NotificationPreferences>({ weekly_digest_enabled:true, urgent_risks_enabled:true, timezone_name:"Europe/Moscow" });
 const savingPreferences = ref(false);
 
 async function load() {
@@ -82,6 +82,23 @@ function formatDate(value: string) {
         <strong>Настройки</strong>
         <label><input v-model="preferences.urgent_risks_enabled" type="checkbox" @change="savePreferences" /> Срочные сигналы</label>
         <label><input v-model="preferences.weekly_digest_enabled" type="checkbox" @change="savePreferences" /> Недельный дайджест</label>
+        <label class="notification-timezone">Часовой пояс
+          <select v-model="preferences.timezone_name" @change="savePreferences">
+            <option value="Europe/Kaliningrad">Калининград (UTC+2)</option>
+            <option value="Europe/Moscow">Москва (UTC+3)</option>
+            <option value="Europe/Samara">Самара (UTC+4)</option>
+            <option value="Asia/Yekaterinburg">Екатеринбург (UTC+5)</option>
+            <option value="Asia/Omsk">Омск (UTC+6)</option>
+            <option value="Asia/Krasnoyarsk">Красноярск (UTC+7)</option>
+            <option value="Asia/Irkutsk">Иркутск (UTC+8)</option>
+            <option value="Asia/Yakutsk">Якутск (UTC+9)</option>
+            <option value="Asia/Vladivostok">Владивосток (UTC+10)</option>
+            <option value="Asia/Magadan">Магадан (UTC+11)</option>
+            <option value="Asia/Kamchatka">Камчатка (UTC+12)</option>
+            <option value="Europe/Helsinki">Хельсинки</option>
+            <option value="UTC">UTC</option>
+          </select>
+        </label>
         <span v-if="savingPreferences" class="muted">Сохраняем…</span>
       </div>
     </div>
@@ -107,6 +124,7 @@ function formatDate(value: string) {
 .notification-preferences{display:grid;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
 .notification-preferences>strong{font-size:11px}.notification-preferences label{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted)}
 .notification-preferences input{accent-color:var(--accent)}
+.notification-timezone select{width:100%;margin-top:4px;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:10px}
 .notification-preferences>span{font-size:9px}
 @media(max-width:600px){.notification-popover{right:-55px}}
 </style>
