@@ -244,9 +244,9 @@ function effectiveLabel(item: LegalChangeItem) {
 }
 function formatVersionLabel(value: string | null) {
   if (!value) return "Редакция не указана";
-  const match = value.match(/^\\s*(\\d+)\\.\\s*на\\s*\\d{2}\\.\\d{2}\\.\\d{4}\\s*\\((№\\s*\\d+-ФЗ\\s*от\\s*\\d{2}\\.\\d{2}\\.\\d{4})\\),?\\s*(?:не вступившая в силу редакция)?\\s*$/i);
+  const match = value.match(/^\s*(\d+)\.\s*на\s*\d{2}\.\d{2}\.\d{4}\s*\((№\s*\d+-ФЗ\s*от\s*\d{2}\.\d{2}\.\d{4})\),?\s*(?:не вступившая в силу редакция)?\s*$/i);
   if (match) return "Редакция № " + match[1] + " · основание: Федеральный закон " + match[2];
-  return value.replace(/,?\\s*не вступившая в силу редакция\\s*$/i, "");
+  return value.replace(/,?\s*не вступившая в силу редакция\s*$/i, "");
 }
 function documentStatus(item: BusinessFeedItem) {
   if (item.legal_status === "informational") return "Информационная публикация";
