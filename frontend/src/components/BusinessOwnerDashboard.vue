@@ -246,11 +246,13 @@ function formatSection(path: string) {
 function changeTitle(item: LegalChangeItem) {
   return item.change_type === "added" ? "Добавлен фрагмент текста"
     : item.change_type === "repealed" ? "Фрагмент не найден в новой редакции"
+    : item.change_type === "moved" ? "Положение перенесено или перенумеровано"
     : "Изменён текст положения";
 }
 function changeExplanation(item: LegalChangeItem) {
   if (item.change_type === "added") return "В новой редакции обнаружен текст, которого система не нашла в предыдущей. Это ещё не означает, что появилась новая обязанность.";
   if (item.change_type === "repealed") return "В новой редакции не найден соответствующий фрагмент старого текста. Это не доказывает отмену нормы: её могли перенести, перенумеровать или изложить иначе.";
+  if (item.change_type === "moved") return "Похожий фрагмент найден в другой структурной части закона. Система предполагает перенос или перенумерацию; правовой смысл ещё нужно проверить.";
   return "Формулировка положения отличается от предыдущей редакции. Чтобы понять правовой смысл, нужно сопоставить оба текста.";
 }
 function effectiveLabel(item: LegalChangeItem) {
