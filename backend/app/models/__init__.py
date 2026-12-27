@@ -6,5 +6,5 @@ from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "LegalDocumentVersion", "LegalChunk", "LegalChange",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "LegalDocumentVersion", "LegalChunk", "LegalChange", "LegalDocumentVersion", "LegalChunk", "LegalChange",
 ]
