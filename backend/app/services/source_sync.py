@@ -53,27 +53,29 @@ class _VetisListingParser(HTMLParser):
 class _VetisArticleParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.capture = False
+        self.capture_tag = None
         self.current = []
         self.blocks = []
 
     def handle_starttag(self, tag, attrs):
-        if tag.lower() in {"h1", "h2", "h3", "h4", "p", "li"}:
-            self.capture = True
+        tag = tag.lower()
+        if tag in {"h1", "h2", "h3", "h4", "p", "li"}:
+            self.capture_tag = tag
             self.current = []
 
     def handle_data(self, data):
-        if self.capture:
+        if self.capture_tag:
             value = data.strip()
             if value:
                 self.current.append(value)
 
     def handle_endtag(self, tag):
-        if tag.lower() in {"h1", "h2", "h3", "h4", "p", "li"} and self.capture:
+        tag = tag.lower()
+        if tag == self.capture_tag:
             value = re.sub(r"\s+", " ", " ".join(self.current)).strip()
             if value:
-                self.blocks.append(value)
-            self.capture = False
+                self.blocks.append((tag, value))
+            self.capture_tag = None
             self.current = []
 
 
@@ -105,8 +107,10 @@ def parse_vetis_article(payload: str) -> dict:
     parser = _VetisArticleParser()
     parser.feed(payload)
     blocks = parser.blocks
-    title = next((item for item in blocks if len(item) > 20), "")
-    text = " ".join(blocks)
+    title_index = next((index for index, (tag, value) in enumerate(blocks) if tag in {"h1", "h2", "h3", "h4"} and len(value) > 20), None)
+    title = blocks[title_index][1] if title_index is not None else ""
+    body_blocks = blocks[title_index + 1:] if title_index is not None else [item for item in blocks if item[0] in {"p", "li"}]
+    text = " ".join(value for tag, value in body_blocks if tag in {"p", "li"})
     month_names = {
         "января": 1, "февраля": 2, "марта": 3, "апреля": 4,
         "мая": 5, "июня": 6, "июля": 7, "августа": 8,
