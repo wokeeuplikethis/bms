@@ -4,6 +4,7 @@ import { api, type BusinessSignal } from "../services/api";
 const props=defineProps<{businessId:string;signals:BusinessSignal[];loading:boolean}>();
 const emit=defineEmits<{refresh:[]}>();
 const filter=ref<"all"|"new"|"in_progress"|"completed"|"not_relevant">("all");
+const filterOptions=[{id:"all" as const,label:"Все"},{id:"new" as const,label:"Новые"},{id:"in_progress" as const,label:"В работе"},{id:"completed" as const,label:"Выполненные"},{id:"not_relevant" as const,label:"Не касается"}];
 const dismissReasonId=ref<string|null>(null);
 const dismissReason=ref("");
 const error=ref("");
@@ -17,7 +18,7 @@ watch(()=>props.businessId,()=>{filter.value="all";});
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Срок не задан";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
 function verificationLabel(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Источник данных":value==="rejected"?"Отклонено":"Требует проверки";}
-function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${b.urgency} × ${b.urgency_weight} + влияние ${b.impact} × ${b.impact_weight} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
 async function updateStatus(signal:BusinessSignal,status:BusinessSignal["status"]){
   error.value="";
   if(status==="not_relevant"){if(dismissReasonId.value!==signal.id){dismissReasonId.value=signal.id;dismissReason.value="";return;}if(dismissReason.value.trim().length<5){error.value="Укажите причину (не менее пяти символов).";return;}}
@@ -44,7 +45,7 @@ async function createDeadline(){
     <label>Срок<input v-model="dueAt" type="datetime-local" required/></label>
     <div class="task-create-actions"><button type="button" class="text-button" @click="addOpen=false">Отмена</button><button type="submit" class="primary-button" :disabled="saving">{{saving?"Сохраняем…":"Сохранить задачу"}}</button></div>
   </form>
-  <div class="task-filters"><button v-for="item in [{id:'all',label:'Все'},{id:'new',label:'Новые'},{id:'in_progress',label:'В работе'},{id:'completed',label:'Выполненные'},{id:'not_relevant',label:'Не касается'}]" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id as "all"|"new"|"in_progress"|"completed"|"not_relevant"">{{item.label}}</button></div>
+  <div class="task-filters"><button v-for="item in filterOptions" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id">{{item.label}}</button></div>
   <p v-if="error" class="error">{{error}}</p>
   <div v-if="loading" class="panel muted loading-state">Загрузка задач…</div>
   <div v-else-if="!filtered.length" class="panel task-empty"><strong>Задач пока нет</strong><p class="muted">Добавьте собственный срок или дождитесь новых сигналов мониторинга.</p></div>
