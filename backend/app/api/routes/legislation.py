@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.models.identity import User
 from app.models.business import Business, BusinessOkved
 from app.models.legislation import LawSource, LegalDocument
+from app.models.territory import Territory
 from app.models.legal_text import LegalChunk, LegalDocumentVersion, LegalChange
 from app.models.procurement import ProcurementProfile
 from app.models.applicability import ApplicabilityRule
@@ -139,6 +140,8 @@ def update_document_applicability(
 class LawSourceUpdatePayload(BaseModel):
     is_enabled: bool | None = None
     polling_interval_minutes: int | None = Field(default=None, ge=30, le=10080)
+    default_territory_level: Literal["unknown", "federal", "region", "municipality"] | None = None
+    default_territory_code: str | None = Field(default=None, max_length=32)
 
 
 @router.patch("/admin/sources/{source_id}")
@@ -159,14 +162,43 @@ def update_law_source(
             status_code=422,
             detail="Для этого источника ещё не настроен автоматический коннектор.",
         )
+    territory_level = values.get("default_territory_level", source.default_territory_level)
+    territory_code = values.get("default_territory_code", source.default_territory_code)
+    if territory_level == "unknown" and territory_code:
+        raise HTTPException(status_code=422, detail="Для неизвестной территории нельзя указывать код.")
+    if territory_level != "unknown" and not territory_code:
+        raise HTTPException(status_code=422, detail="Выберите код территории из справочника.")
+    if territory_level == "federal" and territory_code != "RU":
+        raise HTTPException(status_code=422, detail="Для федерального уровня используется код RU.")
+    if territory_code:
+        territory = db.query(Territory).filter(
+            Territory.code == territory_code,
+            Territory.level == ("country" if territory_level == "federal" else territory_level),
+            Territory.is_active.is_(True),
+        ).first()
+        if territory is None:
+            raise HTTPException(status_code=422, detail="Код территории не найден в актуальном справочнике.")
     was_enabled = source.is_enabled
-    before = {"is_enabled": source.is_enabled, "polling_interval_minutes": source.polling_interval_minutes}
+    before = {
+        "is_enabled": source.is_enabled,
+        "polling_interval_minutes": source.polling_interval_minutes,
+        "default_territory_level": source.default_territory_level,
+        "default_territory_code": source.default_territory_code,
+    }
     for key, value in values.items():
         setattr(source, key, value)
     if not was_enabled and source.is_enabled:
         source.last_checked_at = None
         source.last_error = None
-    record_admin_audit(db, user.id, "law_source.updated", "law_source", str(source.id), {"before": before, "after": {"is_enabled": source.is_enabled, "polling_interval_minutes": source.polling_interval_minutes}})
+    record_admin_audit(db, user.id, "law_source.updated", "law_source", str(source.id), {
+        "before": before,
+        "after": {
+            "is_enabled": source.is_enabled,
+            "polling_interval_minutes": source.polling_interval_minutes,
+            "default_territory_level": source.default_territory_level,
+            "default_territory_code": source.default_territory_code,
+        },
+    })
     db.commit()
     db.refresh(source)
     return {
@@ -177,6 +209,8 @@ def update_law_source(
         "last_checked_at": source.last_checked_at,
         "last_success_at": source.last_success_at,
         "last_error": source.last_error,
+        "default_territory_level": source.default_territory_level,
+        "default_territory_code": source.default_territory_code,
     }
 
 
