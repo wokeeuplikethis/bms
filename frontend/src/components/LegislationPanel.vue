@@ -10,6 +10,7 @@ const loading = ref(true);
 const syncing = ref(false);
 const error = ref("");
 const syncMessage = ref("");
+const activePanel = ref<"sources" | "publications">("sources");
 
 async function load() {
   loading.value = true;
@@ -88,6 +89,12 @@ onMounted(load);
       </button>
     </div>
 
+    <nav class="legislation-tabs" aria-label="Разделы правового мониторинга">
+      <button :class="{ active: activePanel === 'sources' }" @click="activePanel = 'sources'">Источники <span>{{ sources.length }}</span></button>
+      <button :class="{ active: activePanel === 'publications' }" @click="activePanel = 'publications'">Публикации <span>{{ documents.length }}</span></button>
+    </nav>
+
+    <div v-if="activePanel === 'sources'">
     <div class="how-it-works panel">
       <div class="how-title">Как это работает</div>
       <div class="how-steps">
@@ -129,6 +136,9 @@ onMounted(load);
       </article>
     </div>
 
+    </div>
+
+    <div v-else>
     <div class="section-heading documents-heading">
       <div><h3>Последние публикации</h3><p class="muted documents-subtitle">Полученные материалы. Наличие новости само по себе не означает изменение закона.</p></div>
       <span class="count">{{ documents.length }}</span>
@@ -148,6 +158,7 @@ onMounted(load);
         <span class="document-class">{{ publicationLabel(document) }}</span>
       </article>
     </div>
+    </div>
   </section>
 </template>
 
@@ -155,6 +166,10 @@ onMounted(load);
 .legislation-panel { margin-top:28px; }
 .legislation-heading { align-items:center; }
 .legislation-heading h2 { margin:0; }
+.legislation-tabs { display:flex; gap:5px; padding:5px; border:1px solid var(--line); border-radius:12px; background:var(--surface); width:max-content; max-width:100%; margin:14px 0 18px; }
+.legislation-tabs button { display:flex; align-items:center; gap:8px; min-height:34px; padding:0 12px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
+.legislation-tabs button.active { background:var(--surface-2); border-color:var(--line); color:var(--text); }
+.legislation-tabs button span { min-width:18px; padding:2px 5px; border-radius:6px; background:var(--bg); color:var(--muted); font-size:10px; text-align:center; }
 .how-it-works { padding:18px 20px; margin:14px 0 22px; }
 .how-title { font-size:13px; font-weight:700; margin-bottom:13px; }
 .how-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
@@ -202,6 +217,8 @@ onMounted(load);
 @media(max-width:700px) {
   .source-grid { grid-template-columns:1fr; }
   .legislation-heading { align-items:flex-start; flex-direction:column; }
+  .legislation-tabs { width:100%; }
+  .legislation-tabs button { flex:1; justify-content:center; }
   .legislation-heading .primary-button { width:100%; }
   .how-steps { grid-template-columns:1fr; gap:12px; }
   .how-it-works { padding:16px; }
