@@ -123,10 +123,11 @@ def _upsert_signal(
     source_procurement_notice_id=None,
     source_deadline_id=None,
     now: datetime | None = None,
+    past_due_is_urgent: bool = True,
 ) -> Signal:
     now = now or datetime.now(timezone.utc)
     config = db.get(SignalScoringConfig, 1)
-    urgency = score_urgency(due_at, now)
+    urgency = score_urgency(due_at, now) if past_due_is_urgent or due_at is None or due_at >= now else 25
     verification_score = {"verified": 100, "source_data": 80, "unverified": 45, "rejected": 0}.get(verification_status, 35)
     significance, confidence, scoring, confidence_details = calculate_scores(
         urgency=urgency, impact=impact, profile_score=profile_score,
@@ -205,7 +206,7 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
             recommended_action="Откройте первоисточник и проверьте, какие положения относятся к вашей деятельности. Автоматическое совпадение не является юридическим заключением.",
             due_at=due_at, impact=55, profile_score=profile_score,
             match_quality=result.score, verification_status=verification,
-            sources=[source], source_document_id=document.id, now=now,
+            sources=[source], source_document_id=document.id, now=now, past_due_is_urgent=False,
         )
 
     participates = bool(procurement_profile and procurement_profile.participation_status in {"planning", "participating"})
@@ -235,7 +236,7 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
                     due_at=due_at, impact=65, profile_score=profile_score,
                     match_quality=75 if change.is_verified else 45, verification_status=verification,
                     sources=[{"label": source_name, "url": document.document_url, "legal_change_id": str(change.id)}],
-                    source_document_id=document.id, source_legal_change_id=change.id, now=now,
+                    source_document_id=document.id, source_legal_change_id=change.id, now=now, past_due_is_urgent=False,
                 )
 
         source = db.query(ProcurementSource).filter(ProcurementSource.slug == "eis-machine-readable").first()
