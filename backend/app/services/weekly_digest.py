@@ -9,8 +9,9 @@ from app.models.identity import User
 from app.models.legal_text import LegalChange
 from app.models.legislation import LawSource, LegalDocument
 from app.models.procurement import ProcurementProfile
+from app.models.applicability import ApplicabilityRule
 from app.models.procurement_data import ProcurementNotice, ProcurementSource
-from app.services.business_relevance import match_business_document
+from app.services.applicability import evaluate_document_applicability
 
 
 def build_weekly_rows(business_id: UUID, user: User, db: Session):
@@ -20,6 +21,14 @@ def build_weekly_rows(business_id: UUID, user: User, db: Session):
     ).first()
     if business is None:
         return None
+
+    profile = db.query(ProcurementProfile).filter(ProcurementProfile.business_id == business.id).first()
+    rules = db.query(ApplicabilityRule).filter(ApplicabilityRule.is_active.is_(True)).all()
+    okved_codes = [
+        row[0] for row in db.query(BusinessOkved.okved_code)
+        .filter(BusinessOkved.business_id == business.id).all()
+    ]
+    participates = bool(profile and profile.participation_status in {"planning", "participating"})
 
     now = datetime.now(timezone.utc)
     since = now - timedelta(days=7)
@@ -39,26 +48,24 @@ def build_weekly_rows(business_id: UUID, user: User, db: Session):
         or_(LegalDocument.published_at >= since, LegalDocument.first_seen_at >= since),
     ).order_by(LegalDocument.published_at.desc().nullslast()).limit(500).all()
     for document, source_name in publications:
-        relevance = match_business_document(
-            document.title, document.summary, okved_codes,
-            business.tax_regime, business.municipality,
+        relevance = evaluate_document_applicability(
+            business, document, rules,
+            okved_codes=okved_codes,
+            procurement_profile=profile,
         )
-        if not relevance:
+        if relevance["status"] not in {"relevant", "possible"} or not relevance["matched_rules"]:
             continue
         rows.append([
             "Публикация",
             (document.published_at or document.first_seen_at).isoformat(),
             document.title,
             document.legal_status,
-            relevance.get("relevance_reason", ""),
+            " ".join(relevance.get("match_reasons", [])),
             document.summary or "",
             document.document_url,
         ])
 
-    profile = db.query(ProcurementProfile).filter(
-        ProcurementProfile.business_id == business.id
-    ).first()
-    if profile:
+    if participates and profile:
         laws = {"44_fz", "223_fz"} if profile.procurement_law == "both" else {profile.procurement_law}
         conditions = []
         if "44_fz" in laws:
@@ -91,7 +98,7 @@ def build_weekly_rows(business_id: UUID, user: User, db: Session):
         source = db.query(ProcurementSource).filter(
             ProcurementSource.slug == "eis-machine-readable"
         ).first()
-        if source and source.is_enabled and source.access_status == "connected" and profile.okpd2_codes:
+        if participates and source and source.is_enabled and source.access_status == "connected" and profile.okpd2_codes:
             notices = db.query(ProcurementNotice).filter(
                 ProcurementNotice.source_id == source.id,
                 ProcurementNotice.published_at >= since,
