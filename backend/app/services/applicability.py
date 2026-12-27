@@ -73,6 +73,24 @@ def _condition_match(key: str, expected, profile: dict) -> tuple[bool | None, st
     return matched, field if matched is None else None
 
 
+def classify_document_topics(title: str | None, summary: str | None, rules: list) -> list[str]:
+    """Assign descriptive topics from curated rule terms without asserting legal applicability."""
+    text = _normalize(" ".join([title or "", summary or ""]))
+    topics = []
+    for rule in rules:
+        if not getattr(rule, "is_active", True):
+            continue
+        excluded = [_normalize(term) for term in (getattr(rule, "exclude_terms", []) or [])]
+        if any(term and term in text for term in excluded):
+            continue
+        terms = [_normalize(term) for term in (getattr(rule, "include_terms", []) or [])]
+        if any(term and term in text for term in terms):
+            topic = getattr(rule, "topic", None)
+            if topic and topic not in topics:
+                topics.append(topic)
+    return topics
+
+
 def evaluate_document_applicability(
     business,
     document,
