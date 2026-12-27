@@ -1,5 +1,7 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
@@ -7,6 +9,7 @@ from app.core.database import get_db
 from app.models.identity import User
 from app.models.business import Business, BusinessOkved
 from app.models.legislation import LawSource, LegalDocument
+from app.models.legal_text import LegalChunk, LegalDocumentVersion
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.services.source_sync import sync_source
 from app.services.business_relevance import match_business_document
@@ -158,3 +161,64 @@ def search_business_documents(
         "relevance_level": "medium",
         "relevance_reason": "Найдено по совпадению слов в сохранённой публикации. Юридическая применимость требует проверки по первоисточнику.",
     } for document, source_name in rows]
+
+
+@router.get("/business-legal-search/{business_id}")
+def search_business_legal_text(
+    business_id: str,
+    q: str = Query(min_length=2, max_length=300),
+    limit: int = Query(default=30, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Search only currently applicable, officially sourced legal text fragments."""
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+
+    today = date.today()
+    vector = func.to_tsvector("russian", LegalChunk.content)
+    query = func.plainto_tsquery("russian", q)
+    rank = func.ts_rank_cd(vector, query).label("rank")
+    rows = db.query(
+        LegalChunk,
+        LegalDocument,
+        LawSource.name.label("source_name"),
+        LegalDocumentVersion.version_label,
+        rank,
+    ).join(
+        LegalDocument, LegalDocument.id == LegalChunk.document_id
+    ).join(
+        LegalDocumentVersion, LegalDocumentVersion.id == LegalChunk.version_id
+    ).join(
+        LawSource, LawSource.id == LegalDocument.source_id
+    ).filter(
+        LegalChunk.legal_status == "in_force",
+        or_(LegalChunk.effective_from.is_(None), LegalChunk.effective_from <= today),
+        or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= today),
+        vector.op("@@")(query),
+    ).order_by(
+        rank.desc(),
+        LegalChunk.document_id.asc(),
+        LegalChunk.ordinal.asc(),
+    ).limit(limit).all()
+
+    return [{
+        "id": str(chunk.id),
+        "document_id": str(document.id),
+        "document_title": document.title,
+        "source_name": source_name,
+        "article_number": chunk.article_number,
+        "part_number": chunk.part_number,
+        "heading": chunk.heading,
+        "content": chunk.content,
+        "source_url": chunk.source_url,
+        "version_label": version_label,
+        "effective_from": chunk.effective_from,
+        "effective_to": chunk.effective_to,
+        "legal_status": chunk.legal_status,
+        "rank": float(score or 0),
+    } for chunk, document, source_name, version_label, score in rows]
