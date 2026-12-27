@@ -84,7 +84,7 @@ def test_unknown_document_territory_is_never_assumed_to_match():
         document(territory_level="unknown", territory_code=None),
         [rule()],
     )
-    assert result["status"] == "possible"
+    assert result["status"] == "insufficient_data"
     assert "территория документа" in result["missing_fields"]
 
 
@@ -94,7 +94,7 @@ def test_missing_profile_value_is_not_treated_as_match_or_rejection():
         document(),
         [rule()],
     )
-    assert result["status"] == "possible"
+    assert result["status"] == "insufficient_data"
     assert "налоговый режим" in result["missing_fields"]
 
 
