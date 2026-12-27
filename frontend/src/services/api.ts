@@ -135,7 +135,15 @@ export const api = {
   },
   procurementStatus: () => request<{source:string;access_status:string;connected:boolean;notice_count:number;last_checked_at:string|null;last_success_at:string|null;last_error:string|null;message:string}>(`/procurements/status`),
   searchBusinessLaw: (businessId:string,q:string) => request<BusinessFeedItem[]>(`/legislation/business-search/${businessId}?q=${encodeURIComponent(q)}`),
-  searchLegalText: (businessId:string,q:string) => request<LegalChunkSearchResult[]>(`/legislation/business-legal-search/${businessId}?q=${encodeURIComponent(q)}`),
+  searchLegalText: (businessId:string,q:string,filters?:{law?:string;status?:string;article?:string;valid_from?:string;valid_to?:string}) => {
+    const params = new URLSearchParams({ q });
+    if (filters?.law && filters.law !== "all") params.set("law", filters.law);
+    if (filters?.status) params.set("status", filters.status);
+    if (filters?.article) params.set("article", filters.article);
+    if (filters?.valid_from) params.set("valid_from", filters.valid_from);
+    if (filters?.valid_to) params.set("valid_to", filters.valid_to);
+    return request<LegalChunkSearchResult[]>("/legislation/business-legal-search/"+businessId+"?"+params.toString());
+  },
   businessLegalChanges: (businessId:string) => request<LegalChangeItem[]>(`/legislation/business-changes/${businessId}`),
   adminLegalChanges: () => request<AdminLegalChangeItem[]>(`/legislation/admin/changes?limit=100`),
   verifyLegalChange: (id:string,payload:{is_verified:boolean;verification_note:string|null}) => request<{id:string;is_verified:boolean;verified_at:string|null;verification_note:string|null}>(`/legislation/admin/changes/${id}/verification`,{method:"PATCH",body:JSON.stringify(payload)}),
