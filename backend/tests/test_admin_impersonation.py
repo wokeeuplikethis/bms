@@ -55,3 +55,14 @@ def test_non_admin_cannot_use_impersonation_context():
     with pytest.raises(HTTPException) as exc:
         effective_user((user, session), FakeDB({target_id: target}))
     assert exc.value.status_code == 401
+
+
+def test_admin_can_preview_own_profile_as_regular_user():
+    admin_id = uuid4()
+    admin = SimpleNamespace(id=admin_id, email="admin@example.com", role="admin", is_active=True)
+    session = SimpleNamespace(impersonated_user_id=admin_id, impersonated_business_id=uuid4())
+    current = effective_user((admin, session), FakeDB({admin_id: admin}))
+    assert current.id == admin_id
+    assert current.role == "user"
+    assert current.is_impersonating is True
+    assert admin.role == "admin"
