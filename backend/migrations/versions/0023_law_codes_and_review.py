@@ -22,6 +22,7 @@ def upgrade():
         WHERE raw_metadata ? 'document_number'
     """)
 
+    op.add_column("legal_changes", sa.Column("previous_section_path", sa.String(300), nullable=True))
     op.add_column("legal_changes", sa.Column("review_status", sa.String(24), nullable=False, server_default="unreviewed"))
     op.add_column("legal_changes", sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("legal_changes", sa.Column("reviewed_by_user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True))
@@ -42,5 +43,6 @@ def downgrade():
     op.drop_column("legal_changes", "reviewed_by_user_id")
     op.drop_column("legal_changes", "reviewed_at")
     op.drop_column("legal_changes", "review_status")
+    op.drop_column("legal_changes", "previous_section_path")
     op.drop_index("ix_legal_documents_law_code", table_name="legal_documents")
     op.drop_column("legal_documents", "law_code")
