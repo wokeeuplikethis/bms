@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
@@ -102,3 +103,55 @@ def list_business_feed(
             **relevance,
         })
     return matched
+
+
+
+@router.get("/business-search/{business_id}")
+def search_business_documents(
+    business_id: str,
+    q: str = Query(min_length=2, max_length=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    business = db.query(Business).filter(
+        Business.id == business_id,
+        Business.owner_user_id == user.id,
+    ).first()
+    if not business:
+        raise HTTPException(status_code=404, detail="Business profile not found")
+
+    tokens = [token.strip(".,!?;:\"'()[]{}").lower() for token in q.split()]
+    tokens = [token for token in tokens if len(token) >= 2][:8]
+    if not tokens:
+        return []
+
+    conditions = []
+    for token in tokens:
+        pattern = f"%{token.replace('%', r'\\%').replace('_', r'\\_')}%"
+        conditions.append(or_(
+            LegalDocument.title.ilike(pattern, escape="\\"),
+            LegalDocument.summary.ilike(pattern, escape="\\"),
+        ))
+
+    rows = db.query(LegalDocument, LawSource.name).join(
+        LawSource, LegalDocument.source_id == LawSource.id
+    ).filter(or_(*conditions)).order_by(
+        LegalDocument.published_at.desc().nullslast(),
+        LegalDocument.first_seen_at.desc(),
+    ).limit(30).all()
+
+    return [{
+        "id": str(document.id),
+        "source_id": str(document.source_id),
+        "source_name": source_name,
+        "title": document.title,
+        "summary": document.summary,
+        "document_url": document.document_url,
+        "document_type": document.document_type,
+        "legal_status": document.legal_status,
+        "published_at": document.published_at,
+        "first_seen_at": document.first_seen_at,
+        "category": "Результат поиска",
+        "relevance_level": "medium",
+        "relevance_reason": "Найдено по совпадению слов в сохранённой публикации. Юридическая применимость требует проверки по первоисточнику.",
+    } for document, source_name in rows]
