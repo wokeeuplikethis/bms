@@ -100,20 +100,20 @@ def evaluate_document_applicability(
         pass
     elif territory_level == "region":
         if not profile["region_code"]:
-            missing.add("регион бизнеса")
-        elif not territory_code:
-            missing.add("территория документа")
-        elif profile["region_code"] != territory_code:
+            return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["регион бизнеса"], "match_reasons": []}
+        if not territory_code:
+            return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["территория документа"], "match_reasons": []}
+        if profile["region_code"] != territory_code:
             return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
     elif territory_level == "municipality":
         if not profile["municipality_code"]:
-            missing.add("муниципальное образование бизнеса")
-        elif not territory_code:
-            missing.add("территория документа")
-        elif profile["municipality_code"] != territory_code:
+            return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["муниципальное образование бизнеса"], "match_reasons": []}
+        if not territory_code:
+            return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["территория документа"], "match_reasons": []}
+        if profile["municipality_code"] != territory_code:
             return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
     else:
-        missing.add("территория документа")
+        return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["территория документа"], "match_reasons": []}
 
     document_law = getattr(document, "procurement_law", None)
     selected_law = profile["procurement_law"]
@@ -143,6 +143,9 @@ def evaluate_document_applicability(
                 rule_matches = False
                 break
         if not rule_matches:
+            continue
+        if rule_missing:
+            missing.update(rule_missing)
             continue
         excluded = [_normalize(term) for term in (getattr(rule, "exclude_terms", []) or [])]
         if any(term and term in text for term in excluded):
