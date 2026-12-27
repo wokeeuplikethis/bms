@@ -132,7 +132,7 @@ onMounted(() => {
         <button class="primary-button compact" @click="openCreateForm">＋ Добавить бизнес</button>
       </div>
 
-      <div v-if="user?.role === \"admin\"" class="section-block"><OkvedCatalogImport /></div>
+      <div v-if="user?.role === 'admin'" class="section-block"><OkvedCatalogImport /></div>
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
