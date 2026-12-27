@@ -65,6 +65,7 @@ class DocumentApplicabilityPayload(BaseModel):
     topics: list[str] = Field(default_factory=list, max_length=30)
     legal_forms: list[Literal["IP", "LEGAL_ENTITY"]] = Field(default_factory=list, max_length=2)
     procurement_law: Literal["44_fz", "223_fz"] | None = None
+    law_code: Literal["44_fz", "223_fz"] | None = None
 
     @model_validator(mode="after")
     def normalize_classification(self):
@@ -102,12 +103,14 @@ def update_document_applicability(
         "topics": document.topics,
         "legal_forms": document.legal_forms,
         "procurement_law": document.procurement_law,
+        "law_code": document.law_code,
     }
     document.territory_level = payload.territory_level
     document.territory_code = payload.territory_code
     document.topics = payload.topics
     document.legal_forms = payload.legal_forms
     document.procurement_law = payload.procurement_law
+    document.law_code = payload.law_code
     record_admin_audit(
         db, user.id, "legal_document.applicability_updated", "legal_document",
         str(document.id), {"before": before, "after": payload.model_dump()},
@@ -121,6 +124,7 @@ def update_document_applicability(
         "topics": document.topics or [],
         "legal_forms": document.legal_forms or [],
         "procurement_law": document.procurement_law,
+        "law_code": document.law_code,
     }
 
 
