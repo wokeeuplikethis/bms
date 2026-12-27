@@ -7,7 +7,7 @@ const actions=computed(()=>props.signals.filter(s=>s.status==="new"||s.status===
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Без установленного срока";}
 function verification(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Данные первоисточника":value==="rejected"?"Отклонено":"Требует проверки";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
-function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${b.urgency} × ${b.urgency_weight} + влияние ${b.impact} × ${b.impact_weight} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${Number(b.urgency??0)} × ${Number(b.urgency_weight??0)} + влияние ${Number(b.impact??0)} × ${Number(b.impact_weight??0)} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
 </script>
 <template>
 <section class="owner-section today-panel">
