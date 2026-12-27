@@ -18,6 +18,8 @@ class LawSource(Base):
     website_url: Mapped[str] = mapped_column(String(1000))
     feed_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     allowed_host: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    default_territory_level: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
+    default_territory_code: Mapped[str | None] = mapped_column(String(32), ForeignKey("territories.code", ondelete="SET NULL"), nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     polling_interval_minutes: Mapped[int] = mapped_column(Integer, default=360)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
