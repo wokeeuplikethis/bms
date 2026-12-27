@@ -49,6 +49,7 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
 }
 function sourceState(source: LawSource) {
+  if (!source.is_enabled && source.last_error) return "Сбор приостановлен";
   if (!source.is_enabled) return "Ручной источник";
   if (source.last_error) return "Ошибка последней проверки";
   if (source.last_success_at) return "Последняя проверка успешна";
