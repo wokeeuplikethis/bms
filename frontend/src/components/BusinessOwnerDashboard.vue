@@ -216,6 +216,32 @@ async function runSearch() {
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 }
+function formatSection(path: string) {
+  const article = path.match(/article:(\\d+(?:\\.\\d+)?)/)?.[1];
+  const part = path.match(/:part:(\\d+)/)?.[1];
+  const paragraph = path.match(/:paragraph:(\\d+)/)?.[1];
+  if (!article) return "Раздел документа";
+  return ["Статья " + article, part ? "часть " + part : "", paragraph ? "пункт " + paragraph : ""].filter(Boolean).join(", ");
+}
+function changeTitle(item: LegalChangeItem) {
+  return item.change_type === "added" ? "Добавлен фрагмент текста"
+    : item.change_type === "repealed" ? "Фрагмент не найден в новой редакции"
+    : "Изменён текст положения";
+}
+function changeExplanation(item: LegalChangeItem) {
+  if (item.change_type === "added") return "В новой редакции обнаружен текст, которого система не нашла в предыдущей. Это ещё не означает, что появилась новая обязанность.";
+  if (item.change_type === "repealed") return "В новой редакции не найден соответствующий фрагмент старого текста. Это не доказывает отмену нормы: её могли перенести, перенумеровать или изложить иначе.";
+  return "Формулировка положения отличается от предыдущей редакции. Чтобы понять правовой смысл, нужно сопоставить оба текста.";
+}
+function effectiveLabel(item: LegalChangeItem) {
+  if (item.effective_state === "future") return item.effective_from
+    ? "Ещё не действует · вступит в силу " + formatDate(item.effective_from)
+    : "Ещё не действует";
+  if (item.effective_state === "in_force") return item.effective_from
+    ? "Действует с " + formatDate(item.effective_from)
+    : "Действует";
+  return "Дата вступления в силу не подтверждена";
+}
 function documentStatus(item: BusinessFeedItem) {
   if (item.legal_status === "informational") return "Информационная публикация";
   if (item.legal_status === "unverified") return "Юридический статус не проверен";
@@ -283,23 +309,32 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
         <article v-for="item in legalChanges" :key="item.id" class="panel owner-document owner-change-card">
           <div class="owner-document-meta">
             <span class="owner-document-category">{{ item.document_title }}</span>
-            <span>{{ item.change_type === "added" ? "Добавлено" : item.change_type === "repealed" ? "Удалено" : "Изменено" }}</span>
+            <span>{{ item.is_verified ? "Проверено" : "Автоматическое обнаружение" }}</span>
           </div>
-          <h3>{{ item.section_path.replaceAll(":", " · ") }}</h3>
-          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
+          <h3>{{ changeTitle(item) }} · {{ formatSection(item.section_path) }}</h3>
+          <p class="owner-document-summary">{{ changeExplanation(item) }}</p>
+          <div class="owner-change-impact">
+            <strong>Что это означает для бизнеса</strong>
+            <p>Влияние на ваш бизнес пока не определено. Автоматическое сравнение показывает различия в тексте, но не устанавливает само по себе новые обязанности, круг затронутых организаций или необходимые действия.</p>
+          </div>
+          <div class="owner-change-effective" :class="{ future: item.effective_state === 'future', current: item.effective_state === 'in_force' }">
+            <BmsIcon :name="item.effective_state === 'future' ? 'calendar-clock' : item.effective_state === 'in_force' ? 'check-circle' : 'calendar' " :size="15" />
+            <span>{{ effectiveLabel(item) }}</span>
+          </div>
           <div class="owner-change-verification" :class="{ verified:item.is_verified }">
             <BmsIcon :name="item.is_verified ? 'shield-check' : 'alert-circle'" :size="14" />
-            {{ item.is_verified ? "Проверено администратором" : "Автоматически обнаружено · требуется юридическая проверка" }}
+            {{ item.is_verified ? "Результат проверки подтверждён администратором" : "Требуется проверка содержания и правового смысла" }}
             <template v-if="item.verified_at"> · {{ formatDate(item.verified_at) }}</template>
           </div>
           <p v-if="item.is_verified && item.verification_note" class="owner-verification-note">{{ item.verification_note }}</p>
           <details v-if="item.before_text || item.after_text" class="owner-change-details">
-            <summary>Сравнить текст редакций</summary>
-            <div v-if="item.before_text"><strong>Предыдущая редакция</strong><p>{{ item.before_text }}</p></div>
-            <div v-if="item.after_text"><strong>Новая редакция</strong><p>{{ item.after_text }}</p></div>
+            <summary>Посмотреть, что именно изменилось</summary>
+            <div v-if="item.before_text"><strong>Было в предыдущей редакции</strong><p>{{ item.before_text }}</p></div>
+            <div v-if="item.after_text"><strong>Стало в новой редакции</strong><p>{{ item.after_text }}</p></div>
+            <p v-if="item.change_type === 'added' || item.change_type === 'repealed'" class="owner-change-caveat">Важно: автоматическое сопоставление структурных частей может принять перенесённый или перенумерованный текст за добавление либо удаление. До проверки это не следует считать подтверждённым изменением нормы.</p>
           </details>
           <div class="owner-document-footer">
-            <span>{{ item.effective_state === "in_force" ? "Действует с" : item.effective_state === "future" ? "Вступает в силу" : "Дата действия не подтверждена" }}<template v-if="item.effective_from"> {{ formatDate(item.effective_from) }}</template> · {{ item.version_label || "редакция не указана" }}</span>
+            <span>{{ item.version_label ? "Редакция: " + item.version_label : "Номер редакции не указан" }} · обнаружено {{ formatDate(item.detected_at) }}</span>
             <a :href="item.document_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
           </div>
         </article>
@@ -600,14 +635,21 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-subsection-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
 .owner-subsection-heading h3{margin:0;font-size:14px}
 .owner-subsection-heading span{color:var(--muted);font-size:10px}
-.owner-change-verification{display:flex;align-items:center;gap:6px;margin-top:12px;color:#d39b55;font-size:10px}
+.owner-change-verification{display:flex;align-items:center;gap:6px;margin-top:12px;color:#d39b55;font-size:11px;line-height:1.45}
 .owner-change-verification.verified{color:#35b779}
-.owner-verification-note{margin:8px 0 0;padding:9px 10px;border-left:2px solid #35b779;background:var(--surface-2);font-size:10px;line-height:1.5;color:var(--muted)}
-.owner-change-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:11px}
-.owner-change-details summary{cursor:pointer;color:var(--muted)}
+.owner-change-impact{margin-top:12px;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.owner-change-impact strong{font-size:11px;color:var(--text)}
+.owner-change-impact p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.owner-change-effective{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:9px;background:var(--surface-2);font-size:12px;font-weight:600}
+.owner-change-effective.future{color:#d39b55}
+.owner-change-effective.current{color:#35b779}
+.owner-verification-note{margin:8px 0 0;padding:9px 10px;border-left:2px solid #35b779;background:var(--surface-2);font-size:11px;line-height:1.5;color:var(--muted)}
+.owner-change-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:12px}
+.owner-change-details summary{cursor:pointer;color:var(--text);font-weight:600;padding:3px 0}
 .owner-change-details>div{margin-top:12px}
-.owner-change-details strong{font-size:10px;color:var(--muted)}
-.owner-change-details p{margin:5px 0 0;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.owner-change-details strong{font-size:11px;color:var(--muted)}
+.owner-change-details p{margin:5px 0 0;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.owner-change-caveat{padding:10px 12px;border-left:2px solid #d39b55;background:var(--surface-2);color:var(--muted);font-size:11px;line-height:1.55}
 
 .digest-export{display:flex;align-items:center;gap:7px}.digest-export select{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 10px;font:inherit;font-size:11px}
 </style>
