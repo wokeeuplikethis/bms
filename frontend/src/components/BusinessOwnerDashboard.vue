@@ -16,6 +16,7 @@ const sections: { id: Section; title: string; icon: string }[] = [
   { id: "profile", title: "Профиль", icon: "⚙" },
 ];
 const activeSection = ref<Section>("changes");
+const navCollapsed = ref(false);
 
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
@@ -153,7 +154,7 @@ watch(() => props.business.id, loadWorkspace);
 </script>
 
 <template>
-  <div class="owner-dashboard">
+  <div class="owner-dashboard" :class="{ 'nav-collapsed': navCollapsed }">
     <header class="owner-heading">
       <div>
         <p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
@@ -179,7 +180,8 @@ watch(() => props.business.id, loadWorkspace);
       </div>
     </section>
 
-    <nav class="owner-nav" aria-label="Разделы BMS">
+    <nav class="owner-nav" :class="{ collapsed: navCollapsed }" aria-label="Разделы BMS">
+      <button class="owner-nav-toggle" type="button" :title="navCollapsed ? 'Развернуть меню' : 'Свернуть меню'" @click="navCollapsed = !navCollapsed"><span aria-hidden="true">{{ navCollapsed ? "»" : "«" }}</span><span class="owner-nav-label">{{ navCollapsed ? "Развернуть" : "Свернуть" }}</span></button>
       <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" @click="activeSection = section.id">
         <span class="owner-nav-icon" aria-hidden="true">{{ section.icon }}</span><span class="owner-nav-label">{{ section.title }}</span>
       </button>
@@ -287,7 +289,8 @@ watch(() => props.business.id, loadWorkspace);
 </template>
 
 <style scoped>
-.owner-dashboard { display:grid; grid-template-columns:176px minmax(0,1fr); align-items:start; gap:22px; }
+.owner-dashboard { display:grid; grid-template-columns:176px minmax(0,1fr); align-items:start; gap:22px; transition:grid-template-columns .18s ease; }
+.owner-dashboard.nav-collapsed { grid-template-columns:58px minmax(0,1fr); }
 .owner-heading,.owner-business,.owner-disclaimer { grid-column:1 / -1; }
 .owner-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; }
 .owner-heading h1 { margin:0; font-size:clamp(26px,4vw,36px); letter-spacing:-.04em; }
@@ -302,6 +305,11 @@ watch(() => props.business.id, loadWorkspace);
 .owner-nav button { display:flex; align-items:center; gap:11px; min-height:42px; text-align:left; width:100%; }
 .owner-nav-icon { width:20px; flex:0 0 20px; text-align:center; font-size:17px; line-height:1; }
 .owner-nav-label { min-width:0; }
+.owner-nav-toggle { display:flex; align-items:center; gap:10px; margin-bottom:8px; padding:8px 10px; border:0; border-radius:9px; background:transparent; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; }
+.owner-nav-toggle:hover { background:var(--surface-2); color:var(--text); }
+.owner-nav.collapsed button:not(.owner-nav-toggle) { justify-content:center; padding:8px 4px; }
+.owner-nav.collapsed .owner-nav-label { display:none; }
+.owner-nav.collapsed .owner-nav-toggle { justify-content:center; padding:8px 4px; }
 .owner-section { grid-column:2; grid-row:3; }
 .owner-nav button { border:1px solid transparent; background:transparent; color:var(--muted); border-radius:10px; padding:9px 10px; font:inherit; font-size:12px; cursor:pointer; transition:background .16s ease,color .16s ease,border-color .16s ease; }
 .owner-nav button:hover { background:var(--surface-2); color:var(--text); }
@@ -351,6 +359,7 @@ watch(() => props.business.id, loadWorkspace);
   .owner-heading .secondary-button { width:100%; }
   .owner-business { align-items:flex-start; flex-direction:column; padding:16px; }
   .owner-nav { grid-column:1; grid-row:auto; position:fixed; z-index:30; left:8px; right:8px; bottom:8px; top:auto; width:auto; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px; padding:7px 5px calc(7px + env(safe-area-inset-bottom)); border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 10px 36px #0003; overflow:visible; }
+  .owner-nav-toggle { display:none; }
   .owner-nav button { min-width:0; min-height:52px; padding:5px 1px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:5px; border-radius:10px; font-size:9px; line-height:1.1; }
   .owner-nav-icon { width:auto; flex:0 0 auto; font-size:17px; }
   .owner-nav-label { overflow:hidden; max-width:100%; text-overflow:ellipsis; white-space:nowrap; }
