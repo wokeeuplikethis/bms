@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.territory import Territory
@@ -14,7 +16,8 @@ from app.models.territory import Territory
 CATALOG_PAGE = "https://rosstat.gov.ru/opendata/7708234640-oktmo"
 USER_AGENT = "BMS/1.0 (territory catalog; official Rosstat open data)"
 MAX_CATALOG_BYTES = 30 * 1024 * 1024
-MIN_MUNICIPALITIES = 100
+MIN_MUNICIPALITIES = 1000
+MIN_REGIONS = 70
 
 
 def _header(value: str) -> str:
@@ -27,6 +30,27 @@ def _column(headers: list[str], aliases: set[str]) -> str | None:
         key = _header(alias)
         if key in normalized:
             return normalized[key]
+    return None
+
+
+def _digits(value: str | None) -> str:
+    return re.sub(r"\D", "", (value or "").strip())
+
+
+def _parse_date(value: str | None) -> date | None:
+    value = (value or "").strip()
+    if not value:
+        return None
+    for candidate in (value[:10], value[:10].replace(".", "-")):
+        try:
+            return date.fromisoformat(candidate)
+        except ValueError:
+            pass
+    for fmt in ("%d.%m.%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(value, fmt).date()
+        except ValueError:
+            pass
     return None
 
 
@@ -52,44 +76,71 @@ def parse_oktmo_csv(payload: bytes) -> list[dict]:
             dialect.delimiter = ";"
     reader = csv.DictReader(io.StringIO(decoded), dialect=dialect)
     headers = reader.fieldnames or []
-    code_col = _column(headers, {"oktmo", "код октмо", "код по октмо", "oktmo code"})
-    name_col = _column(headers, {"municipality", "наименование муниципального образования", "муниципальное образование", "name", "наименование"})
-    region_name_col = _column(headers, {"region", "субъект рф", "наименование субъекта рф", "region name"})
-    region_code_col = _column(headers, {"region_code", "federal_subject_code", "код субъекта рф", "код региона"})
-    end_col = _column(headers, {"odate_end", "дата окончания действия", "дата окончания"})
+    code_col = _column(headers, {
+        "oktmo", "код октмо", "код по октмо", "код октмо муниципального образования",
+        "код по общероссийскому классификатору территорий муниципальных образований",
+    })
+    name_col = _column(headers, {
+        "municipality", "наименование муниципального образования", "муниципальное образование",
+        "name", "наименование", "наименование объекта",
+    })
+    region_name_col = _column(headers, {
+        "region", "субъект рф", "наименование субъекта рф",
+        "наименование субъекта российской федерации", "region name",
+    })
+    region_code_col = _column(headers, {
+        "region_code", "federal_subject_code", "код субъекта рф",
+        "код субъекта российской федерации", "код региона", "region code",
+    })
+    start_col = _column(headers, {
+        "дата начала действия", "дата включения записи", "дата введения",
+        "дата начала", "odate_start", "date start",
+    })
+    end_col = _column(headers, {
+        "odate_end", "дата окончания действия", "дата исключения записи",
+        "дата отмены", "дата окончания", "date end",
+    })
     if not code_col or not name_col:
         raise ValueError("В файле ОКТМО не найдены обязательные столбцы кода и наименования")
 
-    parsed = []
-    seen = set()
+    today = date.today()
+    parsed: dict[str, dict] = {}
     for row in reader:
-        code = re.sub(r"\D", "", (row.get(code_col) or "").strip())
+        code = _digits(row.get(code_col))
         name = re.sub(r"\s+", " ", (row.get(name_col) or "").strip())
-        if len(code) != 8 or not name or code in seen:
+        # The first section of ОКТМО contains municipal formations (8 digits).
+        # The 11-digit second section contains settlements, which are not the
+        # municipality level used for regional applicability.
+        if len(code) != 8 or not name:
             continue
-        if end_col:
-            end_value = (row.get(end_col) or "").strip()
-            if end_value:
-                try:
-                    if date.fromisoformat(end_value[:10]) < date.today():
-                        continue
-                except ValueError:
-                    # An unparseable end date is not used to deactivate a record.
-                    pass
-        region_code = re.sub(r"\D", "", (row.get(region_code_col) or "").strip()) if region_code_col else code[:2]
+        start_date = _parse_date(row.get(start_col)) if start_col else None
+        end_date = _parse_date(row.get(end_col)) if end_col else None
+        if start_date and start_date > today:
+            continue
+        if end_date and end_date < today:
+            continue
+        region_code = _digits(row.get(region_code_col)) if region_code_col else code[:2]
         region_name = re.sub(r"\s+", " ", (row.get(region_name_col) or "").strip()) if region_name_col else ""
         if len(region_code) < 2:
-            continue
-        seen.add(code)
-        parsed.append({
-            "code": code,
-            "name": name,
-            "region_code": region_code[:2],
-            "region_name": region_name,
-        })
-    if not parsed:
-        raise ValueError("В официальном файле не найдены действующие записи ОКТМО ожидаемого формата")
-    return parsed
+            region_code = code[:2]
+        region_code = region_code[:2]
+        current = parsed.get(code)
+        # Keep the latest valid row if the source contains duplicate historical rows.
+        if current is None or (start_date or date.min) >= current.get("_start_date", date.min):
+            parsed[code] = {
+                "code": code,
+                "name": name,
+                "region_code": region_code,
+                "region_name": region_name,
+                "_start_date": start_date or date.min,
+            }
+
+    rows = list(parsed.values())
+    for item in rows:
+        item.pop("_start_date", None)
+    if not rows:
+        raise ValueError("В официальном файле не найдены действующие муниципальные записи ОКТМО ожидаемого формата")
+    return rows
 
 
 def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_PAGE) -> dict:
@@ -100,26 +151,36 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
 
     if len(rows) < MIN_MUNICIPALITIES:
         raise ValueError(f"Файл ОКТМО неполный: найдено только {len(rows)} муниципальных записей")
+    if len(region_names) < MIN_REGIONS:
+        raise ValueError(
+            f"Файл ОКТМО неполный: распознано только {len(region_names)} регионов; "
+            "обновление не применено, действующий справочник сохранён"
+        )
 
+    active_codes = {item["code"] for item in rows}
+    active_region_codes = set(region_names)
     regions_created = municipalities_created = updated = 0
+
     for code, name in region_names.items():
         region = db.get(Territory, code)
         if region is None:
-            db.add(Territory(code=code, name=name, level="region", parent_code="RU", source_name="Росстат · ОКТМО", source_url=source_url, is_active=True))
+            db.add(Territory(
+                code=code, name=name, level="region", parent_code="RU",
+                source_name="Росстат · ОКТМО", source_url=source_url, is_active=True,
+            ))
             regions_created += 1
         else:
+            if (region.name, region.level, region.parent_code, region.is_active) != (name, "region", "RU", True):
+                updated += 1
             region.name = name
             region.level = "region"
             region.parent_code = "RU"
             region.source_name = "Росстат · ОКТМО"
             region.source_url = source_url
             region.is_active = True
-            updated += 1
     db.flush()
 
     for item in rows:
-        if item["region_code"] not in region_names:
-            continue
         territory = db.get(Territory, item["code"])
         if territory is None:
             db.add(Territory(
@@ -129,20 +190,53 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             ))
             municipalities_created += 1
         else:
+            new_values = (item["name"], "municipality", item["region_code"], True)
+            old_values = (territory.name, territory.level, territory.parent_code, territory.is_active)
+            if old_values != new_values:
+                updated += 1
             territory.name = item["name"]
             territory.level = "municipality"
             territory.parent_code = item["region_code"]
             territory.source_name = "Росстат · ОКТМО"
             territory.source_url = source_url
             territory.is_active = True
-            updated += 1
+
+    # Deactivate entries removed from a validated full snapshot; never delete
+    # them, because business profiles and historical documents may reference them.
+    stale_regions = db.query(Territory).filter(
+        Territory.level == "region", Territory.is_active.is_(True),
+    ).all()
+    for region in stale_regions:
+        if region.code not in active_region_codes:
+            region.is_active = False
+    stale_municipalities = db.query(Territory).filter(
+        Territory.level == "municipality", Territory.is_active.is_(True),
+    ).all()
+    for territory in stale_municipalities:
+        if territory.code not in active_codes:
+            territory.is_active = False
+
+    db.flush()
+    counts = {
+        level: int(count)
+        for level, count in db.query(Territory.level, func.count(Territory.code))
+        .filter(Territory.is_active.is_(True))
+        .group_by(Territory.level).all()
+    }
+    if counts.get("region", 0) < MIN_REGIONS or counts.get("municipality", 0) < MIN_MUNICIPALITIES:
+        raise ValueError("Проверка полноты справочника не пройдена; изменения отменены")
+
     db.commit()
     return {
         "regions_created": regions_created,
         "municipalities_created": municipalities_created,
         "updated": updated,
-        "total_municipalities": len(rows),
+        "total_regions": counts.get("region", 0),
+        "total_municipalities": counts.get("municipality", 0),
         "source_url": source_url,
+        "content_sha256": hashlib.sha256(
+            "\n".join(f"{row['code']}:{row['name']}" for row in sorted(rows, key=lambda x: x["code"])).encode("utf-8")
+        ).hexdigest(),
     }
 
 
