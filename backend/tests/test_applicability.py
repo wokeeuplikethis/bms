@@ -230,3 +230,14 @@ def test_applicability_result_explains_matched_profile_traits():
     )
     assert result["status"] == "relevant"
     assert {"field": "налоговый режим", "values": ["USN"]} in result["matched_traits"]
+
+
+
+def test_document_legal_form_filter_requires_profile_data_before_excluding():
+    result = evaluate_document_applicability(
+        business(legal_form=None),
+        document(legal_forms=["LEGAL_ENTITY"]),
+        [rule()],
+    )
+    assert result["status"] == "insufficient_data"
+    assert "организационно-правовая форма" in result["missing_fields"]
