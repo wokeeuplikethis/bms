@@ -84,3 +84,21 @@ def test_rosstat_region_names_are_normalized_for_user_selection():
     assert _display_region_name("Московской области") == "Московская область"
     assert _display_region_name("Республики Ингушетии") == "Республика Ингушетия"
     assert _display_region_name("города федерального значения Санкт-Петербурга") == "Санкт-Петербург"
+
+
+def test_autonomous_okrugs_are_separated_from_parent_regions():
+    payload = (
+        '"11";"000";"000";"000";"2";"1";"Муниципальные образования Архангельской области"\n'
+        '"11";"811";"000";"000";"9";"1";"Муниципальный район Заполярный район"\n'
+        '"71";"000";"000";"000";"2";"1";"Муниципальные образования Тюменской области"\n'
+        '"71";"829";"000";"000";"9";"1";"Ханты-Мансийский муниципальный район"\n'
+        '"71";"933";"000";"000";"9";"1";"Муниципальный округ Красноселькупский район"\n'
+    ).encode("utf-8")
+    rows = parse_oktmo_csv(payload)
+    by_code = {row["code"]: row for row in rows}
+    assert by_code["11811000"]["region_code"] == "11100"
+    assert by_code["11811000"]["region_name"] == "Ненецкий автономный округ"
+    assert by_code["71829000"]["region_code"] == "71100"
+    assert by_code["71829000"]["region_name"] == "Ханты-Мансийский автономный округ — Югра"
+    assert by_code["71933000"]["region_code"] == "71140"
+    assert by_code["71933000"]["region_name"] == "Ямало-Ненецкий автономный округ"
