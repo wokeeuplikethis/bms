@@ -276,6 +276,12 @@ def sync_source(db: Session, source: LawSource) -> dict:
             else:
                 raise ValueError("Для источника не настроен поддерживаемый способ получения данных")
 
+        from app.models.applicability import ApplicabilityRule
+        from app.services.applicability import classify_document_topics, recalculate_applicability
+
+        rules = db.query(ApplicabilityRule).filter(ApplicabilityRule.is_active.is_(True)).all()
+        default_level = source.default_territory_level or "unknown"
+        default_code = source.default_territory_code
         created = updated = 0
         affected_documents = []
         for item in items:
@@ -290,14 +296,16 @@ def sync_source(db: Session, source: LawSource) -> dict:
                     summary=item["summary"], document_url=item["url"], document_type=source.content_class,
                     legal_status="informational" if source.content_class == "official_news" else "unverified",
                     published_at=item["published_at"], content_hash=digest, raw_metadata=item["raw_metadata"],
+                    territory_level=default_level, territory_code=default_code,
+                    topics=classify_document_topics(item["title"], item["summary"], rules),
                 )
                 db.add(document)
                 created += 1
                 affected_documents.append(document)
             else:
-                if document.content_hash != digest:
+                content_changed = document.content_hash != digest
+                if content_changed:
                     updated += 1
-                    affected_documents.append(document)
                 document.title = item["title"]
                 document.summary = item["summary"]
                 document.document_url = item["url"]
@@ -306,11 +314,24 @@ def sync_source(db: Session, source: LawSource) -> dict:
                 document.raw_metadata = item["raw_metadata"]
                 document.last_seen_at = datetime.now(timezone.utc)
 
+                classification_changed = False
+                # Fill only unclassified fields; preserve admin-reviewed metadata.
+                if (document.territory_level or "unknown") == "unknown" and default_level != "unknown" and default_code:
+                    document.territory_level = default_level
+                    document.territory_code = default_code
+                    classification_changed = True
+                if not document.topics:
+                    topics = classify_document_topics(item["title"], item["summary"], rules)
+                    if topics:
+                        document.topics = topics
+                        classification_changed = True
+                if content_changed or classification_changed:
+                    affected_documents.append(document)
+
         if affected_documents:
             db.flush()
-            affected_document_ids = [item.id for item in affected_documents if item.id is not None]
+            affected_document_ids = list({item.id for item in affected_documents if item.id is not None})
             if affected_document_ids:
-                from app.services.applicability import recalculate_applicability
                 recalculate_applicability(db, document_ids=affected_document_ids)
 
         now = datetime.now(timezone.utc)
