@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Fetch the current official Rosstat OKVED2 CSV and update the versioned app catalog."""
-# Trigger an immediate manual verification run through the push workflow.
 import csv
 import hashlib
 import io
@@ -17,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "backend" / "data"
 CSV_PATH = DATA_DIR / "okved.csv"
 MANIFEST_PATH = DATA_DIR / "okved-source.json"
-FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-20180402T1704\.csv")
-CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
+FILE_RE = re.compile(r"data-(\\d{8}T\\d{4})-structure-20180402T1704\\.csv")
+CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
 
 
 def fetch(url: str) -> bytes:
@@ -39,25 +38,23 @@ def parse_rows(raw: bytes) -> list[tuple[str, str]]:
             pass
     if text is None:
         raise ValueError("Неизвестная кодировка CSV Росстата")
-    try:
-        dialect = csv.Sniffer().sniff(text[:8192], delimiters=";,\t")
-    except csv.Error:
-        dialect = csv.excel
+
+    # Росстат публикует этот файл с разделителем ';'. Не использовать Sniffer:
+    # запятые внутри названий деятельности иначе ошибочно определяются как разделитель.
     records: dict[str, str] = {}
-    for row in csv.reader(io.StringIO(text), dialect):
-        values = [str(value or "").strip().strip('"') for value in row]
-        code_pos = next((i for i, value in enumerate(values) if CODE_RE.fullmatch(value)), None)
-        if code_pos is None:
+    for row in csv.reader(io.StringIO(text), delimiter=";"):
+        if len(row) < 3:
             continue
-        code = values[code_pos]
-        name = next((v for v in values[code_pos + 1:] if v and not CODE_RE.fullmatch(v)), "")
-        if not name:
-            name = next((v for v in reversed(values[:code_pos]) if v and not CODE_RE.fullmatch(v)), "")
-        if name:
+        code = str(row[1] or "").strip().strip('"')
+        name = str(row[2] or "").strip().strip('"')
+        if CODE_RE.fullmatch(code) and name:
             records[code] = name[:500]
+
     rows = sorted(records.items())
     if len(rows) < 1000:
-        raise ValueError(f"Проверка полноты не пройдена: найдено {len(rows)} кодов, ожидалось не менее 1000")
+        raise ValueError(
+            f"Проверка полноты не пройдена: найдено {len(rows)} кодов, ожидалось не менее 1000"
+        )
     return rows
 
 
@@ -77,7 +74,10 @@ def main() -> None:
     old_match = FILE_RE.fullmatch(old_manifest.get("source_file", ""))
     old_stamp = old_match.group(1) if old_match else ""
     if old_stamp and latest_stamp <= old_stamp and CSV_PATH.exists():
-        print(f"Текущая версия каталога не старее версии на странице Росстата: {old_manifest.get('source_file')}; откат пропущен.")
+        print(
+            f"Текущая версия каталога не старее версии на странице Росстата: "
+            f"{old_manifest.get('source_file')}; откат пропущен."
+        )
         return
     if old_manifest.get("source_file") == filename and CSV_PATH.exists():
         print(f"Каталог актуален: {filename}; изменений нет.")
@@ -87,7 +87,7 @@ def main() -> None:
     rows = parse_rows(raw)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     normalized = io.StringIO(newline="")
-    writer = csv.writer(normalized, lineterminator="\n")
+    writer = csv.writer(normalized, lineterminator="\\n")
     writer.writerow(["code", "name"])
     writer.writerows(rows)
     normalized_bytes = normalized.getvalue().encode("utf-8")
@@ -100,8 +100,13 @@ def main() -> None:
         "records": len(rows),
         "sha256": hashlib.sha256(normalized_bytes).hexdigest(),
     }
-    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Обновлён каталог {filename}: {len(rows)} кодов; SHA-256 {manifest['sha256']}")
+    MANIFEST_PATH.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+    )
+    print(
+        f"Обновлён каталог {filename}: {len(rows)} кодов; "
+        f"SHA-256 {manifest['sha256']}"
+    )
 
 
 if __name__ == "__main__":
