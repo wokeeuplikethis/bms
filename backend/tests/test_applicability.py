@@ -241,3 +241,15 @@ def test_document_legal_form_filter_requires_profile_data_before_excluding():
     )
     assert result["status"] == "insufficient_data"
     assert "организационно-правовая форма" in result["missing_fields"]
+
+
+
+def test_matched_traits_include_only_okved_codes_matching_the_rule_prefix():
+    result = evaluate_document_applicability(
+        business(),
+        document(),
+        [rule(conditions={"okved_prefixes": ["10.5"]})],
+        okved_codes=["10.51", "62.01"],
+    )
+    assert result["status"] == "relevant"
+    assert {"field": "ОКВЭД", "values": ["10.51"]} in result["matched_traits"]
