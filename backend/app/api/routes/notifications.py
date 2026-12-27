@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_csrf
@@ -16,6 +17,19 @@ router = APIRouter(prefix="/notifications", tags=["in-app notifications"])
 class NotificationPreferencesPayload(BaseModel):
     weekly_digest_enabled: bool = True
     urgent_risks_enabled: bool = True
+    timezone_name: str = "Europe/Moscow"
+
+    @field_validator("timezone_name")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        value = value.strip()
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("Выберите часовой пояс из списка IANA.") from exc
+        if len(value) > 64:
+            raise ValueError("Название часового пояса слишком длинное.")
+        return value
 
 
 @router.get("")
@@ -48,6 +62,7 @@ def list_notifications(
         "preferences": {
             "weekly_digest_enabled": preferences.weekly_digest_enabled if preferences else True,
             "urgent_risks_enabled": preferences.urgent_risks_enabled if preferences else True,
+            "timezone_name": preferences.timezone_name if preferences else "Europe/Moscow",
         },
     }
 
@@ -65,6 +80,7 @@ def update_notification_preferences(
     else:
         preferences.weekly_digest_enabled = payload.weekly_digest_enabled
         preferences.urgent_risks_enabled = payload.urgent_risks_enabled
+        preferences.timezone_name = payload.timezone_name
     db.commit()
     return payload.model_dump()
 
