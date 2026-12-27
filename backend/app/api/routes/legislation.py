@@ -221,6 +221,11 @@ def search_business_legal_text(
     business_id: str,
     q: str = Query(min_length=2, max_length=300),
     limit: int = Query(default=30, ge=1, le=100),
+    law: str = Query(default="all", pattern="^(all|44_fz|223_fz)$"),
+    status: str = Query(default="in_force", pattern="^(in_force|future|expired|all)$"),
+    article: str | None = Query(default=None, max_length=40),
+    valid_from: date | None = Query(default=None),
+    valid_to: date | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -251,11 +256,27 @@ def search_business_legal_text(
         LegalDocumentVersion, LegalDocumentVersion.id == LegalChunk.version_id
     ).join(
         LawSource, LawSource.id == LegalDocument.source_id
-    ).filter(
-        LegalChunk.legal_status == "in_force",
-        or_(LegalChunk.effective_from.is_(None), LegalChunk.effective_from <= today),
-        or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= today),
     )
+    if status == "in_force":
+        base = base.filter(
+            LegalChunk.legal_status == "in_force",
+            or_(LegalChunk.effective_from.is_(None), LegalChunk.effective_from <= today),
+            or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= today),
+        )
+    elif status == "future":
+        base = base.filter(or_(LegalChunk.legal_status == "future", LegalChunk.effective_from > today))
+    elif status == "expired":
+        base = base.filter(or_(LegalChunk.legal_status == "expired", LegalChunk.effective_to < today))
+    if law == "44_fz":
+        base = base.filter(LegalDocument.title.ilike("%44-ФЗ%"))
+    elif law == "223_fz":
+        base = base.filter(LegalDocument.title.ilike("%223-ФЗ%"))
+    if article:
+        base = base.filter(LegalChunk.article_number.ilike("%" + article.strip() + "%"))
+    if valid_from:
+        base = base.filter(or_(LegalChunk.effective_to.is_(None), LegalChunk.effective_to >= valid_from))
+    if valid_to:
+        base = base.filter(or_(LegalChunk.effective_from.is_(None), LegalChunk.effective_from <= valid_to))
 
     lexical_rows = base.add_columns(lexical_rank).filter(
         vector.op("@@")(text_query)
