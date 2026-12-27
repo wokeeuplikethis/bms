@@ -35,6 +35,7 @@ class LegalDocumentResponse(BaseModel):
     topics: list[str] = Field(default_factory=list)
     legal_forms: list[str] = Field(default_factory=list)
     procurement_law: str | None = None
+    law_code: str | None = None
 
 
 class SourceSyncResponse(BaseModel):
