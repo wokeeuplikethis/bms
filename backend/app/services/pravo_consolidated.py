@@ -456,8 +456,11 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                         if item["redaction"].get("redstatus") == "не вступившая"
                     ),
                 })
-                db.flush()
+                # Commit each law independently: a malformed edition of one act
+                # must not roll back a successfully imported different act.
+                db.commit()
             except Exception as exc:
+                db.rollback()
                 result["errors"].append(f"{target['number']}: {str(exc)[:500]}")
 
     if result["items_seen"] == 0:
