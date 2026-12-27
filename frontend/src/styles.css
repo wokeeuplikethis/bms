@@ -78,3 +78,23 @@
   .admin-workspace-nav.collapsed button:not(.admin-nav-toggle){justify-content:center;padding:5px 2px}
   .admin-workspace-nav.collapsed .admin-nav-label{display:inline}
 }
+
+
+.admin-overview{display:grid;gap:18px}
+.admin-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.admin-overview-card{display:grid;grid-template-columns:36px 1fr;align-items:center;column-gap:12px;row-gap:7px;padding:18px;min-width:0}
+.admin-overview-icon{grid-row:span 2;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;color:var(--muted);background:var(--surface-2)}
+.admin-overview-card>span{font-size:12px;color:var(--muted)}
+.admin-overview-card>strong{font-size:21px;letter-spacing:-.035em;font-weight:700}
+.admin-overview-card .text-button{grid-column:2;justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:4px 0;font-size:11px}
+.admin-module-status{padding:20px}
+.admin-module-status .section-heading{justify-content:space-between;margin-bottom:12px}
+.admin-module-status .section-heading h2{font-size:15px}
+@media(max-width:900px){.admin-overview-grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+  .admin-overview-card{padding:15px}
+  .admin-module-status{padding:16px}
+  .admin-module-status .section-heading{align-items:flex-start;flex-direction:column;gap:4px}
+  .module-row{gap:9px}
+  .module-row>span:nth-child(2){flex:1;min-width:0}
+}
