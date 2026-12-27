@@ -7,6 +7,7 @@ import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
 import LegislationPanel from "../components/LegislationPanel.vue";
 import BusinessOwnerDashboard from "../components/BusinessOwnerDashboard.vue";
 import BmsIcon from "../components/BmsIcon.vue";
+import ProcurementSourcePanel from "../components/ProcurementSourcePanel.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -194,6 +195,7 @@ onMounted(() => {
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
       <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><OkvedCatalogImport /></div>
       <LegislationPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" :can-sync="true" />
+      <ProcurementSourcePanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
