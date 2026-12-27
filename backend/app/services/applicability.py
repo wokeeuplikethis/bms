@@ -162,6 +162,7 @@ def evaluate_document_applicability(
             continue
         matched_rules.append({
             "slug": getattr(rule, "slug", ""),
+            "version": int(getattr(rule, "version", 1)),
             "topic": topic,
             "weight": int(getattr(rule, "weight", 50)),
             "explanation": getattr(rule, "explanation", ""),
