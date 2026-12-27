@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { api, type Business, type BusinessPayload, type User } from "../services/api";
 import OkvedEditor from "../components/OkvedEditor.vue";
 import OkvedCatalogImport from "../components/OkvedCatalogImport.vue";
+import LegislationPanel from "../components/LegislationPanel.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -133,6 +134,7 @@ onMounted(() => {
       </div>
 
       <div v-if="user?.role === 'admin'" class="section-block"><OkvedCatalogImport /></div>
+      <LegislationPanel v-if="user" />
 
       <div v-if="loading" class="panel muted loading-state">Загрузка профилей…</div>
 
