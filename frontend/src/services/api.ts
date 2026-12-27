@@ -41,6 +41,9 @@ export interface LegalChunkSearchResult { id:string; document_id:string; documen
 export interface LegalChangeItem { id:string; document_title:string; source_name:string; document_url:string; version_label:string|null; section_path:string; change_type:string; summary:string|null; before_text:string|null; after_text:string|null; effective_from:string|null; effective_state:"in_force"|"future"|"date_unverified"; is_verified:boolean; verified_at:string|null; verification_note:string|null; detected_at:string; }
 export interface AdminLegalChangeItem { id:string; document_title:string; source_name:string; document_url:string; section_path:string; change_type:string; summary:string|null; before_text:string|null; after_text:string|null; effective_from:string|null; is_verified:boolean; verified_at:string|null; verification_note:string|null; detected_at:string; }
 export interface RiskItem { id:string; kind:string; severity:"critical"|"high"|"medium"|"low"|"info"; title:string; description:string; action:string; source_url:string|null; effective_from:string|null; verification_state:string; source_name?:string; section_path?:string|null; match_reasons:string[]; }
+export interface NotificationItem { id:string; business_id:string|null; kind:string; severity:string; title:string; body:string; payload:Record<string,unknown>; created_at:string; read_at:string|null; }
+export interface NotificationPreferences { weekly_digest_enabled:boolean; urgent_risks_enabled:boolean; }
+export interface NotificationFeed { items:NotificationItem[]; unread_count:number; preferences:NotificationPreferences; }
 export interface RiskFeed { items:RiskItem[]; data_gaps:string[]; summary:{total:number;urgent:number;legal_changes:number;procurement_deadlines:number;source_connected:boolean;profile_configured:boolean}; assessment_at:string; disclaimer:string; }
 export interface ProcurementProfile { business_id:string; okpd2_codes:string[]; procurement_law:"44_fz"|"223_fz"|"both"; min_amount:number|null; max_amount:number|null; experience_years:number|null; }
 export interface ProcurementNotice { id:string; purchase_number:string|null; procurement_law:string; title:string; description:string|null; customer_name:string|null; customer_inn:string|null; region_code:string|null; okpd2_codes:string[]; matched_okpd2_codes:string[]; initial_price:number|null; currency:string; published_at:string|null; application_deadline:string|null; status:string; notice_url:string; match_score:number; match_reasons:string[]; fetched_at:string; }
@@ -106,6 +109,10 @@ export const api = {
   saveProcurementProfile: (businessId:string,payload:Omit<ProcurementProfile,"business_id">) => request<ProcurementProfile>(`/businesses/${businessId}/procurement-profile`,{method:"PUT",body:JSON.stringify(payload)}),
   procurementNotices: (businessId:string) => request<ProcurementFeed>(`/procurements/businesses/${businessId}/notices`),
   businessRisks: (businessId:string) => request<RiskFeed>("/risks/businesses/"+businessId),
+  notifications: () => request<NotificationFeed>("/notifications"),
+  markNotificationRead: (id:string) => request<{id:string;read_at:string}>("/notifications/"+id+"/read",{method:"POST"}),
+  markAllNotificationsRead: () => request<{updated:number}>("/notifications/read-all",{method:"POST"}),
+  updateNotificationPreferences: (payload:NotificationPreferences) => request<NotificationPreferences>("/notifications/preferences",{method:"PUT",body:JSON.stringify(payload)}),
   downloadWeeklyDigest: async (businessId:string) => {
     const response = await fetch(API_BASE+"/exports/businesses/"+businessId+"/weekly.csv", { credentials:"include" });
     if (!response.ok) {
