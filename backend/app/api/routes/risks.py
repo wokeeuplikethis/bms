@@ -42,56 +42,23 @@ def get_business_risks(
     items: list[dict] = []
     data_gaps: list[str] = []
 
-    profile_ready = bool(profile and profile.okpd2_codes)
-    if not profile_ready:
-        data_gaps.append("Не выбраны коды ОКПД2 в профиле закупок.")
-        items.append({
-            "id": "profile-okpd2-missing",
-            "kind": "monitoring_gap",
-            "severity": "medium",
-            "title": "Профиль закупок заполнен не полностью",
-            "description": "Без кодов ОКПД2 система не может надёжно сопоставлять извещения с вашим бизнесом.",
-            "action": "Добавьте подходящие коды ОКПД2 в профиле закупок.",
-            "source_url": None,
-            "effective_from": None,
-            "verification_state": "not_applicable",
-            "match_reasons": ["В профиле отсутствуют коды ОКПД2."],
-        })
-
+    participates = bool(profile and profile.participation_status in {"planning", "participating"})
+    profile_ready = bool(participates and profile and profile.okpd2_codes)
     connected = bool(source and source.is_enabled and source.access_status == "connected")
     freshness = source_freshness(source.last_success_at if source else None, now)
-    if not connected:
-        data_gaps.append("ЕИС не подключена: реальные извещения не поступают.")
-        items.append({
-            "id": "eis-not-connected",
-            "kind": "source_gap",
-            "severity": "high",
-            "title": "Мониторинг закупок ЕИС не активен",
-            "description": "Без регистрации получателя и официального доступа система не видит актуальные извещения и не может предупреждать о сроках подачи.",
-            "action": "Завершите регистрацию получателя ЕИС через ЕСИА и настройте официальный сервис getDocsIP или getDocsLE для вашей организационной формы.",
-            "source_url": "https://zakupki.gov.ru/",
-            "effective_from": None,
-            "verification_state": "not_applicable",
-            "match_reasons": ["Источник ЕИС отключён или доступ ещё не подтверждён."],
-        })
-    elif freshness in {"never", "stale", "aging"}:
-        data_gaps.append("Данные ЕИС устарели или давно не обновлялись.")
-        items.append({
-            "id": "eis-data-stale",
-            "kind": "source_freshness",
-            "severity": "high" if freshness == "stale" or freshness == "never" else "medium",
-            "title": "Проверьте актуальность данных ЕИС",
-            "description": "Последняя успешная синхронизация была более суток назад." if freshness == "aging" else "Последняя успешная синхронизация отсутствует или была более 72 часов назад.",
-            "action": "Проверьте доступность источника и запустите синхронизацию после восстановления доступа.",
-            "source_url": "https://zakupki.gov.ru/",
-            "effective_from": None,
-            "verification_state": "not_applicable",
-            "match_reasons": [f"Состояние источника: {freshness}."],
-        })
 
-    laws = {"44_fz", "223_fz"}
-    if profile and profile.procurement_law in {"44_fz", "223_fz"}:
-        laws = {profile.procurement_law}
+    # Source availability and incomplete setup are data-quality states, not
+    # risks created by the business itself.
+    if participates and not profile_ready:
+        data_gaps.append("Не выбраны коды ОКПД2 в профиле закупок.")
+    if participates and not connected:
+        data_gaps.append("ЕИС не подключена: реальные извещения не поступают.")
+    elif participates and freshness in {"never", "stale", "aging"}:
+        data_gaps.append("Данные ЕИС устарели или давно не обновлялись.")
+
+    laws = set()
+    if participates and profile:
+        laws = {"44_fz", "223_fz"} if profile.procurement_law == "both" else {profile.procurement_law}
     legal_conditions = []
     if "44_fz" in laws:
         legal_conditions.append(LegalDocument.title.ilike("%44-ФЗ%"))
