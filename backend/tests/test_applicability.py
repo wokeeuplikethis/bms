@@ -337,3 +337,62 @@ def test_document_topic_classifier_respects_rule_exclusions():
         [veterinary_rule],
     )
     assert topics == []
+
+
+
+def test_municipal_document_matches_only_the_exact_municipality_code():
+    matching = evaluate_document_applicability(
+        business(municipality_code="77000000"),
+        document(territory_level="municipality", territory_code="77000000"),
+        [rule()],
+    )
+    other = evaluate_document_applicability(
+        business(municipality_code="77001000"),
+        document(territory_level="municipality", territory_code="77000000"),
+        [rule()],
+    )
+    assert matching["status"] == "relevant"
+    assert other["status"] == "not_relevant"
+
+
+def test_procurement_law_rule_also_requires_explicit_participation():
+    procurement_rule = rule(
+        conditions={"procurement_laws": ["44_fz"]},
+        include_terms=["закупк"],
+    )
+    unknown = evaluate_document_applicability(
+        business(),
+        document(title="Изменения правил закупки"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="unknown",
+            okpd2_codes=[],
+        ),
+    )
+    not_participating = evaluate_document_applicability(
+        business(),
+        document(title="Изменения правил закупки"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="not_participating",
+            okpd2_codes=[],
+        ),
+    )
+    assert unknown["status"] == "insufficient_data"
+    assert "участие в закупках" in unknown["missing_fields"]
+    assert not_participating["status"] == "not_relevant"
+
+
+def test_positive_match_carries_rule_version_explanation_and_profile_evidence():
+    result = evaluate_document_applicability(
+        business(tax_regime="USN"),
+        document(),
+        [rule(version=3)],
+    )
+    assert result["status"] == "relevant"
+    assert result["matched_rules"][0]["version"] == 3
+    assert result["matched_rules"][0]["explanation"]
+    assert result["matched_rules"][0]["matched_terms"]
+    assert result["matched_rules"][0]["matched_conditions"]
