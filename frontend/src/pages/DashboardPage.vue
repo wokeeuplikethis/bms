@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, type Business, type BusinessPayload, type User } from "../services/api";
+import OkvedEditor from "../components/OkvedEditor.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -160,6 +161,7 @@ onMounted(() => {
               <span v-else class="muted">Регион не указан</span>
               <span>{{ business.has_employees === null ? "Сотрудники: не указано" : business.has_employees ? "Есть сотрудники" : "Без сотрудников" }}</span>
             </div>
+            <OkvedEditor :business-id="business.id" />
           </article>
         </div>
       </div>
