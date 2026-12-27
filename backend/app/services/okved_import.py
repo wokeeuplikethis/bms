@@ -1,10 +1,10 @@
 import csv
 import io
+import json
 import logging
 import re
-from urllib.request import Request, urlopen
+from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -12,8 +12,10 @@ from app.core.database import SessionLocal
 from app.models.business import OkvedCode
 
 logger = logging.getLogger(__name__)
-SOURCE_URL = "https://rosstat.gov.ru/storage/mediabank/data-20261001T1110-structure-20180402T1704.csv"
-CODE_RE = re.compile(r"^\d{2}(?:\.\d{1,2}){0,3}$")
+CODE_RE = re.compile(r"^\\d{2}(?:\\.\\d{1,2}){0,3}$")
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+CATALOG_PATH = DATA_DIR / "okved.csv"
+MANIFEST_PATH = DATA_DIR / "okved-source.json"
 
 
 def _decode(raw: bytes) -> str:
@@ -27,14 +29,12 @@ def _decode(raw: bytes) -> str:
 
 def parse_okved_csv(raw: bytes) -> list[tuple[str, str]]:
     content = _decode(raw)
-    sample = content[:8192]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
+        dialect = csv.Sniffer().sniff(content[:8192], delimiters=";,\\t")
     except csv.Error:
         dialect = csv.excel
-    rows = csv.reader(io.StringIO(content), dialect)
     parsed: dict[str, str] = {}
-    for row in rows:
+    for row in csv.reader(io.StringIO(content), dialect):
         values = [str(value or "").strip().strip('"') for value in row]
         code_index = next((i for i, value in enumerate(values) if CODE_RE.fullmatch(value)), None)
         if code_index is None:
@@ -47,12 +47,12 @@ def parse_okved_csv(raw: bytes) -> list[tuple[str, str]]:
             parsed[code] = name[:500]
     if not parsed:
         raise ValueError("В CSV не найдены пары «код — наименование» ОКВЭД2")
-    return list(parsed.items())
+    return sorted(parsed.items())
 
 
 def import_okved_rows(db: Session, rows: list[tuple[str, str]]) -> int:
     if not rows:
-        return 0
+        raise ValueError("Каталог ОКВЭД пуст")
     statement = insert(OkvedCode).values([
         {"code": code, "name": name, "is_active": True} for code, name in rows
     ])
@@ -65,25 +65,40 @@ def import_okved_rows(db: Session, rows: list[tuple[str, str]]) -> int:
     return result.rowcount or len(rows)
 
 
-def import_okved_catalog(db: Session | None = None) -> int:
+def import_bundled_catalog(db: Session | None = None) -> int:
+    if not CATALOG_PATH.is_file():
+        logger.info("В поставке BMS пока нет локального каталога ОКВЭД; импорт пропущен")
+        return 0
     own_session = db is None
     session = db or SessionLocal()
     try:
-        existing = session.scalar(select(OkvedCode.code).limit(1))
-        if existing:
-            logger.info("ОКВЭД уже загружен; повторный импорт пропущен")
-            return 0
-        request = Request(SOURCE_URL, headers={"User-Agent": "BMS/1.0 (OKVED catalog sync)"})
-        with urlopen(request, timeout=25) as response:
-            raw = response.read()
-        rows = parse_okved_csv(raw)
+        rows = parse_okved_csv(CATALOG_PATH.read_bytes())
+        if len(rows) < 1000:
+            raise ValueError(f"Каталог ОКВЭД выглядит неполным: найдено только {len(rows)} кодов")
         count = import_okved_rows(session, rows)
-        logger.info("Импортировано кодов ОКВЭД2 из Росстата: %s", count)
+        logger.info("Каталог ОКВЭД из проверенной поставки обновлён: %s кодов", count)
         return count
     except Exception:
         session.rollback()
-        logger.exception("Не удалось импортировать справочник ОКВЭД2 из Росстата")
+        logger.exception("Не удалось применить локальный каталог ОКВЭД")
         raise
     finally:
         if own_session:
             session.close()
+
+
+def catalog_metadata() -> dict:
+    if not MANIFEST_PATH.is_file():
+        return {"source": "Росстат", "automatic_updates": True, "version": None, "synced_at": None}
+    try:
+        metadata = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        return {
+            "source": "Росстат",
+            "automatic_updates": True,
+            "version": metadata.get("source_file"),
+            "synced_at": metadata.get("synced_at"),
+            "source_updated": metadata.get("source_updated"),
+        }
+    except (OSError, ValueError, TypeError):
+        logger.exception("Не удалось прочитать метаданные каталога ОКВЭД")
+        return {"source": "Росстат", "automatic_updates": True, "version": None, "synced_at": None}
