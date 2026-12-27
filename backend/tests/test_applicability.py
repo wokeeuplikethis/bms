@@ -60,7 +60,7 @@ def test_regional_document_matches_only_same_region_code():
         [rule()],
     )
     other = evaluate_document_applicability(
-        business(region_code="01"),
+        business(region_territory_code="01"),
         document(territory_level="region", territory_code="77"),
         [rule()],
     )
@@ -132,3 +132,22 @@ def test_procurement_rule_matches_planned_participation():
         ),
     )
     assert result["status"] == "relevant"
+
+
+
+def test_document_for_unselected_procurement_law_is_excluded():
+    procurement_rule = rule(
+        conditions={"procurement_participation": ["planning", "participating"]},
+        include_terms=["закупк"],
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения правил закупки", procurement_law="223_fz"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="planning",
+            okpd2_codes=["01.11"],
+        ),
+    )
+    assert result["status"] == "not_relevant"
