@@ -21,7 +21,7 @@ MANIFEST_PATH = DATA_DIR / "oktmo-source.json"
 FILE_RE = re.compile(r"data-(\d{8}T\d{4})-structure-[^\s\"'<>]+?\.csv", re.IGNORECASE)
 BOOTSTRAP_FILE = "data-20261001T1110-structure-20260210T1102.csv"
 USER_AGENT = "BMS-OKTMO-Sync/1.0"
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 
 
 def fetch(url: str) -> bytes:
