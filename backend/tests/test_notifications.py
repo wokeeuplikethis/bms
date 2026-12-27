@@ -46,3 +46,15 @@ def test_risk_notification_deduplication_tracks_urgency_episode():
     assert risk_notification_dedupe_key(business_id, high) == risk_notification_dedupe_key(business_id, high)
     assert risk_notification_dedupe_key(business_id, high) != risk_notification_dedupe_key(business_id, critical)
     assert risk_notification_dedupe_key(business_id, high) != risk_notification_dedupe_key(business_id, later_deadline)
+
+
+def test_notification_preferences_accept_only_valid_iana_timezones():
+    import pytest
+    from pydantic import ValidationError
+    from app.api.routes.notifications import NotificationPreferencesPayload
+
+    preferences = NotificationPreferencesPayload(timezone_name="Europe/Helsinki")
+    assert preferences.timezone_name == "Europe/Helsinki"
+
+    with pytest.raises(ValidationError):
+        NotificationPreferencesPayload(timezone_name="Mars/Olympus")
