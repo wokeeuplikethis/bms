@@ -143,8 +143,9 @@ def territory_catalog_status(user: User = Depends(get_current_user), db: Session
         Territory.level.in_(["region", "municipality"])
     ).scalar()
     return {
-        "source": "Росстат · ОКТМО",
+        "source": "Росстат · ОКТМО и ОКАТО",
         "source_url": "https://rosstat.gov.ru/opendata/7708234640-oktmo",
+        "okato_source_url": "https://rosstat.gov.ru/opendata/7708234640-okato",
         "counts": {level: count for level, count in rows},
         "last_updated_at": last_updated,
         "automatic_updates": True,
