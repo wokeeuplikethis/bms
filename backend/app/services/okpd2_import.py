@@ -229,6 +229,8 @@ def sync_okpd2_tzv_supplement(db: Session) -> int:
     with httpx.Client(timeout=25.0, follow_redirects=True, headers={"User-Agent": "BMS official catalog sync/1.0"}) as client:
         page = client.get(page_url)
         page.raise_for_status()
+        if page.url.host != "business.rosstat.gov.ru":
+            raise ValueError("Страница каталога перенаправила запрос за пределы Росстата")
         parser = _RosstatDownloadLinkParser()
         parser.feed(page.text)
         candidates = [
@@ -243,7 +245,12 @@ def sync_okpd2_tzv_supplement(db: Session) -> int:
         if parsed.scheme != "https" or parsed.hostname != "business.rosstat.gov.ru":
             raise ValueError("Ссылка на справочник ведёт за пределы официального домена Росстата")
         response = client.get(file_url)
+        if not file_url.lower().split("?")[0].endswith(".xlsx"):
+            raise ValueError("Росстат вернул ссылку не на XLSX-справочник")
+        response = client.get(file_url)
         response.raise_for_status()
+        if response.url.host != "business.rosstat.gov.ru":
+            raise ValueError("Файл справочника перенаправил запрос за пределы Росстата")
         raw = response.content
         if len(raw) > 10 * 1024 * 1024:
             raise ValueError("Официальный XLSX-справочник превышает 10 МБ")
