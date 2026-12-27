@@ -160,7 +160,10 @@ onMounted(() => {
     </header>
 
     <section class="page-content">
-      <template v-if="user && (user.role === 'user' || user.is_impersonating)">
+      <template v-if="loading">
+        <div class="panel muted loading-state">Загрузка рабочего пространства…</div>
+      </template>
+      <template v-else-if="user && (user.role === 'user' || user.is_impersonating)">
         <BusinessOwnerDashboard v-if="businesses.length" :business="businesses[0]" @edit="openEditForm(businesses[0])" />
         <div v-else class="panel empty-state owner-no-business">
           <h2>Настройте профиль бизнеса</h2>
@@ -284,7 +287,7 @@ onMounted(() => {
         </div>
       </form>
 
-      <div class="section-block roadmap">
+      <div v-if="user?.role === 'admin' && !user?.is_impersonating" class="section-block roadmap">
         <div class="section-heading">
           <h2>Модули системы</h2>
           <span class="muted">Поэтапное подключение</span>
