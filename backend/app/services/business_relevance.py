@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 
 def match_business_document(
     title: str,
@@ -55,8 +57,13 @@ def match_business_document(
             "relevance_reason": "Профиль бизнеса использует УСН; публикация прямо касается упрощенной системы налогообложения.",
         }
 
-    region = (municipality or "").casefold().replace("ё", "е")
-    if region and any(term in text for term in ("санкт-петербург", "санкт петербург", "ленинградской области")):
+    # Match only the municipality actually configured for this business.
+    # A non-empty municipality must never make every Saint Petersburg publication relevant.
+    place = (municipality or "").casefold().replace("ё", "е").strip()
+    place = re.sub(r"^(?:г\.?|город)\s+", "", place)
+    normalized_text = " " + " ".join(re.findall(r"\w+", text, flags=re.UNICODE)) + " "
+    normalized_place = " ".join(re.findall(r"\w+", place, flags=re.UNICODE))
+    if len(normalized_place) >= 4 and f" {normalized_place} " in normalized_text:
         return {
             "category": "Региональные требования",
             "relevance_level": "medium",

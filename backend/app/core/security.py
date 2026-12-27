@@ -4,7 +4,6 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.identity import LoginAttempt, User, UserSession
@@ -37,10 +36,9 @@ def auth_identifier_digest(value: str) -> str:
 def login_is_rate_limited(db: Session, email: str, ip_address: str) -> bool:
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_WINDOW_MINUTES)
     email_hash = auth_identifier_digest("email:" + email.lower())
-    ip_hash = auth_identifier_digest("ip:" + ip_address)
     attempts = db.query(LoginAttempt).filter(
         LoginAttempt.attempted_at >= cutoff,
-        or_(LoginAttempt.email_hash == email_hash, LoginAttempt.ip_hash == ip_hash),
+        LoginAttempt.email_hash == email_hash,
     ).count()
     return attempts >= LOGIN_MAX_FAILURES
 
@@ -54,9 +52,18 @@ def record_failed_login(db: Session, email: str, ip_address: str) -> None:
     db.commit()
 
 
+def csrf_token_for_session(session_token: str) -> str:
+    """Return a stable, secret-bound CSRF token for one authenticated session."""
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        ("bms-csrf:" + session_token).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 def create_session(db: Session, user: User) -> tuple[str, str]:
     token = secrets.token_urlsafe(48)
-    csrf_token = secrets.token_urlsafe(32)
+    csrf_token = csrf_token_for_session(token)
     expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.session_ttl_hours)
     db.add(UserSession(user_id=user.id, token_hash=digest(token), csrf_hash=digest(csrf_token), expires_at=expires_at))
     db.commit()

@@ -47,7 +47,7 @@
 - Frontend: Vue 3 + TypeScript.
 - Backend: Python + FastAPI + Pydantic.
 - Хранение: PostgreSQL; SQLAlchemy и Alembic.
-- Фоновые задачи: Celery + Redis (подключаются для асинхронного сбора и анализа).
+- Фоновые задачи: APScheduler (планирование синхронизации источников и уведомлений).
 - NLP/ML: scikit-learn и подключаемые NLP-компоненты.
 - ИИ: заменяемый адаптер локальной или внешней модели.
 - Развёртывание: Docker Compose на собственном сервере/VPS.

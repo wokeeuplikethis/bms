@@ -10,13 +10,15 @@ def test_auth_identifier_hash_is_keyed_and_domain_separated():
     assert auth_identifier_digest("email:user@example.com") != "user@example.com"
 
 
-def test_login_rate_limit_counts_email_or_ip_in_window():
+def test_login_rate_limit_is_scoped_to_account_not_shared_proxy_ip():
     db = Mock()
     query = db.query.return_value
     query.filter.return_value.count.return_value = LOGIN_MAX_FAILURES
     assert login_is_rate_limited(db, "user@example.com", "203.0.113.10") is True
     args = query.filter.call_args.args
-    assert args
+    assert len(args) == 2
+    assert "email_hash" in str(args[1])
+    assert "ip_hash" not in str(args[1])
 
 
 def test_failed_login_stores_only_hashed_identifiers_and_cleans_old_rows():

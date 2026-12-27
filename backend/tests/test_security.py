@@ -1,5 +1,5 @@
 from app.core.config import Settings
-from app.core.security import hash_password, verify_password
+from app.core.security import csrf_token_for_session, hash_password, verify_password
 
 
 def test_password_hash_is_not_plaintext():
@@ -12,6 +12,13 @@ def test_password_hash_is_not_plaintext():
 def test_wrong_password_is_rejected():
     encoded = hash_password("correct-horse-battery-staple")
     assert not verify_password(encoded, "incorrect-password")
+
+
+def test_csrf_token_is_stable_per_session_and_unique_between_sessions():
+    first = csrf_token_for_session("session-token-one")
+    assert first == csrf_token_for_session("session-token-one")
+    assert first != csrf_token_for_session("session-token-two")
+    assert len(first) == 64
 
 
 def test_neon_postgresql_url_uses_psycopg3():

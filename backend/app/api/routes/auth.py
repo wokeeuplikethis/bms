@@ -9,7 +9,7 @@ from app.api.deps import effective_user, get_current_session, get_current_user, 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
-    LOGIN_WINDOW_MINUTES, create_session, digest, hash_password, login_is_rate_limited,
+    LOGIN_WINDOW_MINUTES, create_session, csrf_token_for_session, digest, hash_password, login_is_rate_limited,
     record_failed_login, verify_password,
 )
 from app.models.business import Business
@@ -81,10 +81,8 @@ def me(user=Depends(get_current_user)):
 
 
 @router.get("/session", response_model=AuthResponse)
-def restore_session(context: tuple[User, UserSession] = Depends(get_current_session), db: Session = Depends(get_db)):
-    csrf = secrets.token_urlsafe(32)
-    context[1].csrf_hash = digest(csrf)
-    db.commit()
+def restore_session(request: Request, context: tuple[User, UserSession] = Depends(get_current_session)):
+    csrf = csrf_token_for_session(request.cookies.get("bms_session", ""))
     user = effective_user(context, db)
     return AuthResponse(
         user=user_payload(user, context[1], context[0] if context[1].impersonated_user_id else None),
@@ -95,6 +93,7 @@ def restore_session(context: tuple[User, UserSession] = Depends(get_current_sess
 @router.post("/impersonation/start/{business_id}", response_model=AuthResponse)
 def start_impersonation(
     business_id: UUID,
+    request: Request,
     context: tuple[User, UserSession] = Depends(get_current_session),
     _csrf_user=Depends(require_csrf),
     db: Session = Depends(get_db),
@@ -111,7 +110,7 @@ def start_impersonation(
     if not target or not target.is_active:
         raise HTTPException(status_code=404, detail="Владелец профиля не найден или отключён")
 
-    csrf = secrets.token_urlsafe(32)
+    csrf = csrf_token_for_session(request.cookies.get("bms_session", ""))
     session.impersonated_user_id = target.id
     session.impersonated_business_id = business.id
     session.impersonation_started_at = datetime.now(timezone.utc)
@@ -125,6 +124,7 @@ def start_impersonation(
 
 @router.post("/impersonation/stop", response_model=AuthResponse)
 def stop_impersonation(
+    request: Request,
     context: tuple[User, UserSession] = Depends(get_current_session),
     _csrf_user=Depends(require_csrf),
     db: Session = Depends(get_db),
@@ -137,8 +137,7 @@ def stop_impersonation(
     session.impersonated_user_id = None
     session.impersonated_business_id = None
     session.impersonation_started_at = None
-    csrf = secrets.token_urlsafe(32)
-    session.csrf_hash = digest(csrf)
+    csrf = csrf_token_for_session(request.cookies.get("bms_session", ""))
     db.commit()
     return AuthResponse(user=user_payload(admin), csrf_token=csrf)
 
