@@ -156,6 +156,12 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             f"Файл ОКТМО неполный: распознано только {len(region_names)} регионов; "
             "обновление не применено, действующий справочник сохранён"
         )
+    missing_region_names = sorted({item["region_code"] for item in rows} - set(region_names))
+    if missing_region_names:
+        raise ValueError(
+            "В файле ОКТМО отсутствуют названия для кодов регионов: "
+            + ", ".join(missing_region_names[:10])
+        )
 
     active_codes = {item["code"] for item in rows}
     active_region_codes = set(region_names)
