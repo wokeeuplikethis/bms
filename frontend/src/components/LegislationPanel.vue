@@ -34,9 +34,11 @@ async function syncNow() {
     const rows = result.results;
     const created = rows.reduce((sum, item) => sum + (item.items_created ?? 0), 0);
     const failed = rows.filter((item) => item.status !== "success");
-    syncMessage.value = failed.length
-      ? `Проверка завершена. Новых публикаций: ${created}. Ошибок: ${failed.length}. ${failed.map(item => item.error || item.source).join("; ")}`
-      : `Проверка завершена. Новых публикаций: ${created}. Всего проверено источников: ${rows.length}.`;
+    syncMessage.value = !rows.length
+      ? "Нет активных автоматических источников. RSS-ленты временно приостановлены после проверки доступности."
+      : failed.length
+        ? `Проверка завершена. Новых публикаций: ${created}. Ошибок: ${failed.length}. ${failed.map(item => item.error || item.source).join("; ")}`
+        : `Проверка завершена. Новых публикаций: ${created}. Всего проверено источников: ${rows.length}.`;
     await load();
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Ошибка синхронизации";
@@ -114,7 +116,7 @@ onMounted(load);
         <h3>{{ source.name }}</h3>
         <p class="muted source-owner">{{ source.owner }}</p>
         <div class="source-meta">
-          <div><span>Автопроверка</span><strong>{{ source.is_enabled ? intervalLabel(source.polling_interval_minutes) : "Не настроена" }}</strong></div>
+          <div><span>Автопроверка</span><strong>{{ source.is_enabled ? intervalLabel(source.polling_interval_minutes) : source.last_error ? "Приостановлена" : "Не настроена" }}</strong></div>
           <div><span>Последняя успешная</span><strong>{{ formatDate(source.last_success_at) }}</strong></div>
           <div><span>Последняя попытка</span><strong>{{ formatDate(source.last_checked_at) }}</strong></div>
         </div>
@@ -129,7 +131,7 @@ onMounted(load);
     </div>
     <div v-if="!loading && !documents.length" class="panel empty-documents">
       <strong>Пока нет полученных публикаций</strong>
-      <p class="muted">Пока нет сохранённых записей. Источник ФНС настроен для автоматической проверки; если в его карточке указана ошибка, сбор ещё не работает и её нужно устранить. Портал правовой информации зарегистрирован отдельно, но автоматический сбор для него пока не включён.</p>
+      <p class="muted">Пока нет сохранённых записей. Все три RSS-источника оставлены в реестре, но автоматический опрос временно приостановлен: ФНС вернула пустой канал, портал правовой информации не ответил из Railway, а RSS Минфина вернул HTTP 404. BMS не показывает такие ответы как публикации.</p>
     </div>
     <div v-else class="document-list">
       <article v-for="document in documents" :key="document.id" class="panel document-card">
