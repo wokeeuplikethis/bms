@@ -9,8 +9,9 @@ from app.models.notifications import NotificationEvent, NotificationPreference
 from app.models.audit import AdminAuditEvent
 from app.models.territory import Territory
 from app.models.applicability import ApplicabilityRule, ApplicabilityResult
+from app.models.signals import Signal, BusinessDeadline, SignalScoringConfig
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent", "Territory", "ApplicabilityRule", "ApplicabilityResult",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent", "Territory", "ApplicabilityRule", "ApplicabilityResult", "Signal", "BusinessDeadline", "SignalScoringConfig",
 ]
