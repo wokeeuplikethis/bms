@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.territory import Territory
 
 CATALOG_PAGE = "https://rosstat.gov.ru/opendata/7708234640-oktmo"
+OKATO_CATALOG_PAGE = "https://rosstat.gov.ru/opendata/7708234640-okato"
 USER_AGENT = "BMS/1.0 (territory catalog; official Rosstat open data)"
 MAX_CATALOG_BYTES = 30 * 1024 * 1024
 MIN_MUNICIPALITIES = 1000
@@ -273,8 +274,8 @@ def import_oktmo_rows(db: Session, rows: list[dict], source_url: str = CATALOG_P
             "name": name,
             "level": "region",
             "parent_code": "RU",
-            "source_name": "Росстат · ОКТМО",
-            "source_url": source_url,
+            "source_name": "Росстат · ОКАТО" if code in {"11100", "71100", "71140"} else "Росстат · ОКТМО",
+            "source_url": OKATO_CATALOG_PAGE if code in {"11100", "71100", "71140"} else source_url,
             "is_active": True,
         }
         for code, name in sorted(region_names.items())
