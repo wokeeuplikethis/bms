@@ -248,8 +248,10 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
           <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
           <div class="owner-change-verification" :class="{ verified:item.is_verified }">
             <BmsIcon :name="item.is_verified ? 'shield-check' : 'alert-circle'" :size="14" />
-            {{ item.is_verified ? "Юридическая проверка отмечена" : "Автоматически обнаружено · требуется юридическая проверка" }}
+            {{ item.is_verified ? "Проверено администратором" : "Автоматически обнаружено · требуется юридическая проверка" }}
+            <template v-if="item.verified_at"> · {{ formatDate(item.verified_at) }}</template>
           </div>
+          <p v-if="item.is_verified && item.verification_note" class="owner-verification-note">{{ item.verification_note }}</p>
           <details v-if="item.before_text || item.after_text" class="owner-change-details">
             <summary>Сравнить текст редакций</summary>
             <div v-if="item.before_text"><strong>Предыдущая редакция</strong><p>{{ item.before_text }}</p></div>
@@ -504,6 +506,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
 .owner-subsection-heading span{color:var(--muted);font-size:10px}
 .owner-change-verification{display:flex;align-items:center;gap:6px;margin-top:12px;color:#d39b55;font-size:10px}
 .owner-change-verification.verified{color:#35b779}
+.owner-verification-note{margin:8px 0 0;padding:9px 10px;border-left:2px solid #35b779;background:var(--surface-2);font-size:10px;line-height:1.5;color:var(--muted)}
 .owner-change-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:11px}
 .owner-change-details summary{cursor:pointer;color:var(--muted)}
 .owner-change-details>div{margin-top:12px}
