@@ -29,6 +29,7 @@ async function load() {
 function search() {
   if (timer) clearTimeout(timer);
   const sequence = ++searchSequence;
+  loading.value = false;
   const value = query.value.trim();
   if (value.length < 2 || !loaded.value) { results.value = []; return; }
   timer = setTimeout(async () => {
