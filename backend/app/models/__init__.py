@@ -7,8 +7,10 @@ from app.models.legal_text import LegalDocumentVersion, LegalChunk, LegalChange
 from app.models.okpd2 import Okpd2Code, Okpd2CatalogMeta
 from app.models.notifications import NotificationEvent, NotificationPreference
 from app.models.audit import AdminAuditEvent
+from app.models.territory import Territory
+from app.models.applicability import ApplicabilityRule, ApplicabilityResult
 
 __all__ = [
     "User", "UserSession", "LoginAttempt", "Business", "BusinessOkved",
-    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent",
+    "OkvedCode", "Region", "LawSource", "LegalDocument", "SourceSyncRun", "ProcurementProfile", "ProcurementSource", "ProcurementNotice", "ProcurementContract", "ProcurementSyncRun", "LegalDocumentVersion", "LegalChunk", "LegalChange", "Okpd2Code", "Okpd2CatalogMeta", "NotificationEvent", "NotificationPreference", "AdminAuditEvent", "Territory", "ApplicabilityRule", "ApplicabilityResult",
 ]

@@ -19,6 +19,7 @@ class ProcurementProfile(Base):
     )
     okpd2_codes: Mapped[list] = mapped_column(JSONB, default=list)
     procurement_law: Mapped[str] = mapped_column(String(16), default="both")
+    participation_status: Mapped[str] = mapped_column(String(24), default="unknown", server_default="unknown")
     min_amount: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
     max_amount: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), nullable=True)
     experience_years: Mapped[int | None] = mapped_column(Integer, nullable=True)

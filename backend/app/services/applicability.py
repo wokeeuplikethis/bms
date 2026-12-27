@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+
+STATUS_LABELS = {
+    "relevant": "Касается",
+    "possible": "Возможно касается",
+    "not_relevant": "Не касается",
+    "insufficient_data": "Недостаточно данных",
+}
+
+
+def _normalize(value: str | None) -> str:
+    return re.sub(r"\s+", " ", (value or "").casefold().replace("ё", "е")).strip()
+
+
+def _as_values(value):
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _prefix_match(codes: list[str], prefixes: list[str]) -> bool:
+    return any(str(code).startswith(str(prefix)) for code in codes for prefix in prefixes)
+
+
+def _condition_match(key: str, expected, profile: dict) -> tuple[bool | None, str | None]:
+    allowed = _as_values(expected)
+    if key == "legal_forms":
+        value = profile.get("legal_form")
+        field = "организационно-правовая форма"
+        matched = value in allowed if value is not None else None
+    elif key == "okved_prefixes":
+        values = profile.get("okved_codes") or []
+        field = "ОКВЭД"
+        matched = _prefix_match(values, allowed) if values else None
+    elif key == "okpd2_prefixes":
+        values = profile.get("okpd2_codes") or []
+        field = "ОКПД2"
+        matched = _prefix_match(values, allowed) if values else None
+    elif key == "tax_regimes":
+        value = profile.get("tax_regime")
+        field = "налоговый режим"
+        matched = value in allowed if value else None
+    elif key == "has_employees":
+        value = profile.get("has_employees")
+        field = "наличие работников"
+        matched = value in allowed if value is not None else None
+    elif key == "procurement_participation":
+        value = profile.get("procurement_participation")
+        field = "участие в закупках"
+        matched = value in allowed if value and value != "unknown" else None
+    elif key == "procurement_laws":
+        value = profile.get("procurement_law")
+        field = "выбранный закон о закупках"
+        matched = bool(set(allowed) & ({"44_fz", "223_fz"} if value == "both" else {value})) if value else None
+    elif key == "region_codes":
+        value = profile.get("region_code")
+        field = "регион"
+        matched = value in allowed if value else None
+    elif key == "municipality_codes":
+        value = profile.get("municipality_code")
+        field = "муниципальное образование"
+        matched = value in allowed if value else None
+    elif key == "country_codes":
+        value = profile.get("country_code")
+        field = "страна"
+        matched = value in allowed if value else None
+    else:
+        return False, None
+    return matched, field if matched is None else None
+
+
+def evaluate_document_applicability(
+    business,
+    document,
+    rules: list,
+    *,
+    okved_codes: list[str] | None = None,
+    procurement_profile=None,
+) -> dict:
+    profile = {
+        "legal_form": getattr(business, "legal_form", None),
+        "country_code": getattr(business, "country_code", "RU"),
+        "region_code": getattr(business, "region_code", None),
+        "municipality_code": getattr(business, "municipality_code", None),
+        "tax_regime": getattr(business, "tax_regime", None),
+        "has_employees": getattr(business, "has_employees", None),
+        "okved_codes": okved_codes or [],
+        "okpd2_codes": list(getattr(procurement_profile, "okpd2_codes", []) or []),
+        "procurement_law": getattr(procurement_profile, "procurement_law", None),
+        "procurement_participation": getattr(procurement_profile, "participation_status", None),
+    }
+    missing: set[str] = set()
+    territory_level = getattr(document, "territory_level", "unknown") or "unknown"
+    territory_code = getattr(document, "territory_code", None)
+    if territory_level == "federal":
+        pass
+    elif territory_level == "region":
+        if not profile["region_code"]:
+            missing.add("регион бизнеса")
+        elif not territory_code:
+            missing.add("территория документа")
+        elif profile["region_code"] != territory_code:
+            return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+    elif territory_level == "municipality":
+        if not profile["municipality_code"]:
+            missing.add("муниципальное образование бизнеса")
+        elif not territory_code:
+            missing.add("территория документа")
+        elif profile["municipality_code"] != territory_code:
+            return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+    else:
+        missing.add("территория документа")
+
+    document_forms = list(getattr(document, "legal_forms", []) or [])
+    if document_forms and profile["legal_form"] not in document_forms:
+        return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+
+    text = _normalize(" ".join([getattr(document, "title", "") or "", getattr(document, "summary", "") or ""]))
+    topics = set(getattr(document, "topics", []) or [])
+    matched_rules = []
+    total_score = 0
+
+    for rule in rules:
+        if not getattr(rule, "is_active", True):
+            continue
+        conditions = getattr(rule, "conditions", {}) or {}
+        rule_matches = True
+        rule_missing = []
+        for key, expected in conditions.items():
+            matched, missing_field = _condition_match(key, expected, profile)
+            if missing_field:
+                rule_missing.append(missing_field)
+            if matched is False:
+                rule_matches = False
+                break
+        if not rule_matches:
+            continue
+        excluded = [_normalize(term) for term in (getattr(rule, "exclude_terms", []) or [])]
+        if any(term and term in text for term in excluded):
+            continue
+        include = [_normalize(term) for term in (getattr(rule, "include_terms", []) or [])]
+        matched_terms = [term for term in include if term and term in text]
+        topic = getattr(rule, "topic", None)
+        topic_match = bool(topic and topic in topics)
+        if include and not matched_terms and not topic_match:
+            missing.update(rule_missing)
+            continue
+        if not include and not topic_match:
+            missing.update(rule_missing)
+            continue
+        matched_rules.append({
+            "slug": getattr(rule, "slug", ""),
+            "topic": topic,
+            "weight": int(getattr(rule, "weight", 50)),
+            "explanation": getattr(rule, "explanation", ""),
+            "matched_terms": matched_terms,
+        })
+        total_score += int(getattr(rule, "weight", 50))
+        missing.update(rule_missing)
+
+    status = "insufficient_data" if not matched_rules and missing else (
+        "not_relevant" if not matched_rules else ("possible" if missing or total_score < 60 else "relevant")
+    )
+    return {
+        "status": status,
+        "status_label": STATUS_LABELS[status],
+        "score": min(total_score, 100),
+        "matched_rules": matched_rules,
+        "missing_fields": sorted(missing),
+        "match_reasons": [item["explanation"] for item in matched_rules if item["explanation"]],
+        "relevance_level": "high" if total_score >= 80 else "medium",
+    }
+
+
+def persist_applicability_result(db, business_id, document_id, result: dict, rule_version: int = 1) -> None:
+    from app.models.applicability import ApplicabilityResult
+
+    row = db.query(ApplicabilityResult).filter(
+        ApplicabilityResult.business_id == business_id,
+        ApplicabilityResult.document_id == document_id,
+    ).first()
+    if row is None:
+        row = ApplicabilityResult(business_id=business_id, document_id=document_id)
+        db.add(row)
+    row.status = result["status"]
+    row.score = result["score"]
+    row.matched_rules = result["matched_rules"]
+    row.missing_fields = result["missing_fields"]
+    row.rule_version = rule_version
+    row.evaluated_at = datetime.now(timezone.utc)

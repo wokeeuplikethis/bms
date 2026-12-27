@@ -1,0 +1,134 @@
+from types import SimpleNamespace
+
+from app.services.applicability import evaluate_document_applicability
+
+
+def business(**overrides):
+    values = {
+        "legal_form": "LEGAL_ENTITY",
+        "country_code": "RU",
+        "region_code": "77",
+        "municipality_code": "77000000",
+        "tax_regime": "USN",
+        "has_employees": False,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def document(**overrides):
+    values = {
+        "title": "Изменение правил маркировки товаров",
+        "summary": "Новые требования к маркировке продукции.",
+        "territory_level": "federal",
+        "territory_code": "RU",
+        "legal_forms": [],
+        "topics": [],
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def rule(**overrides):
+    values = {
+        "slug": "marking",
+        "topic": "маркировка",
+        "conditions": {"tax_regimes": ["USN"]},
+        "include_terms": ["маркировк"],
+        "exclude_terms": [],
+        "weight": 70,
+        "explanation": "Правило применимо к налоговому режиму из профиля.",
+        "is_active": True,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_federal_document_is_not_restricted_by_business_region():
+    result = evaluate_document_applicability(
+        business(region_code="01"),
+        document(territory_level="federal", territory_code="RU"),
+        [rule()],
+    )
+    assert result["status"] == "relevant"
+
+
+def test_regional_document_matches_only_same_region_code():
+    matching = evaluate_document_applicability(
+        business(region_code="77"),
+        document(territory_level="region", territory_code="77"),
+        [rule()],
+    )
+    other = evaluate_document_applicability(
+        business(region_code="01"),
+        document(territory_level="region", territory_code="77"),
+        [rule()],
+    )
+    assert matching["status"] == "relevant"
+    assert other["status"] == "not_relevant"
+
+
+def test_municipal_document_requires_exact_municipality_code():
+    result = evaluate_document_applicability(
+        business(municipality_code=None),
+        document(territory_level="municipality", territory_code="77000000"),
+        [rule()],
+    )
+    assert result["status"] == "insufficient_data"
+    assert "муниципальное образование бизнеса" in result["missing_fields"]
+
+
+def test_unknown_document_territory_is_never_assumed_to_match():
+    result = evaluate_document_applicability(
+        business(),
+        document(territory_level="unknown", territory_code=None),
+        [rule()],
+    )
+    assert result["status"] == "possible"
+    assert "территория документа" in result["missing_fields"]
+
+
+def test_missing_profile_value_is_not_treated_as_match_or_rejection():
+    result = evaluate_document_applicability(
+        business(tax_regime=None),
+        document(),
+        [rule()],
+    )
+    assert result["status"] == "possible"
+    assert "налоговый режим" in result["missing_fields"]
+
+
+def test_procurement_rule_requires_explicit_planning_or_participation():
+    procurement_rule = rule(
+        conditions={"procurement_participation": ["planning", "participating"]},
+        include_terms=["44-фз"],
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 44-ФЗ"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="not_participating",
+            okpd2_codes=["01.11"],
+        ),
+    )
+    assert result["status"] == "not_relevant"
+
+
+def test_procurement_rule_matches_planned_participation():
+    procurement_rule = rule(
+        conditions={"procurement_participation": ["planning", "participating"]},
+        include_terms=["44-фз"],
+    )
+    result = evaluate_document_applicability(
+        business(),
+        document(title="Изменения 44-ФЗ"),
+        [procurement_rule],
+        procurement_profile=SimpleNamespace(
+            procurement_law="44_fz",
+            participation_status="planning",
+            okpd2_codes=["01.11"],
+        ),
+    )
+    assert result["status"] == "relevant"
