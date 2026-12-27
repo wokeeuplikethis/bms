@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
@@ -378,7 +379,7 @@ def list_legal_changes_for_review(
 
 @router.patch("/admin/changes/{change_id}/verification")
 def verify_legal_change(
-    change_id: str,
+    change_id: UUID,
     payload: LegalChangeVerificationPayload,
     user: User = Depends(require_csrf),
     db: Session = Depends(get_db),
