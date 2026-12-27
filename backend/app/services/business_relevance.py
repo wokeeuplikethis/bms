@@ -13,7 +13,7 @@ def match_business_document(
     dairy_business = any(code.startswith(("10.51", "10.52")) for code in codes)
 
     if dairy_business:
-        if any(term in text for term in ("меркур", "ветис", "жирового баланса", "молокопереработ", "ветеринар")):
+        if any(term in text for term in ("меркур", "жирового баланса", "молокопереработ")):
             return {
                 "category": "Ветеринарный контроль и «Меркурий»",
                 "relevance_level": "high",
