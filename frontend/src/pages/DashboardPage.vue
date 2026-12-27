@@ -10,6 +10,7 @@ import BusinessOwnerDashboard from "../components/BusinessOwnerDashboard.vue";
 import BmsIcon from "../components/BmsIcon.vue";
 import ProcurementSourcePanel from "../components/ProcurementSourcePanel.vue";
 import LegalChangeReviewPanel from "../components/LegalChangeReviewPanel.vue";
+import NotificationCenter from "../components/NotificationCenter.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -159,6 +160,7 @@ onMounted(() => {
     <header class="topbar">
       <div class="brand"><span class="brand-mark small">B</span><span>BMS</span></div>
       <div class="top-actions">
+        <NotificationCenter v-if="user?.role === 'user' || user?.is_impersonating" />
         <button class="icon-button theme-toggle" aria-label="Переключить тему" :title="dark ? 'Светлая тема' : 'Тёмная тема'" @click="toggleTheme"><BmsIcon :name="dark ? 'sun' : 'moon'" :size="18" /></button>
         <span class="user-email">{{ user?.email }}</span>
         <button class="text-button logout-button" @click="logout"><BmsIcon name="logout" :size="15" /> Выйти</button>
