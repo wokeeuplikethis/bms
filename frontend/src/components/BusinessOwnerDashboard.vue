@@ -115,6 +115,11 @@ async function loadFeed() {
   }
 }
 
+async function refreshApplicability() {
+  await loadFeed();
+  await loadSignals();
+}
+
 async function loadProcurementProfile() {
   profileLoading.value = true;
   profileError.value = "";
@@ -161,6 +166,7 @@ async function saveProcurementProfile() {
       experience_years: years,
     });
     profileSaved.value = true;
+    await refreshApplicability();
   } catch (error) {
     profileError.value = error instanceof Error ? error.message : "Не удалось сохранить профиль закупок";
   } finally {
@@ -567,7 +573,7 @@ watch(activeSection, (section) => { if (section === "orders" || section === "dig
           </div>
         </template>
       </div>
-      <div class="panel owner-profile-note"><strong>ОКВЭД компании</strong><p>Существующие коды ОКВЭД сохраняются отдельно и продолжают использоваться для отраслевого мониторинга.</p><OkvedEditor :business-id="business.id" /></div>
+      <div class="panel owner-profile-note"><strong>ОКВЭД компании</strong><p>Существующие коды ОКВЭД сохраняются отдельно и продолжают использоваться для отраслевого мониторинга.</p><OkvedEditor :business-id="business.id" @saved="refreshApplicability" /></div>
     </section>
 
     <p class="owner-disclaimer">BMS предоставляет информационно-аналитические рекомендации и не заменяет юридическую консультацию. Перед принятием решения проверяйте действующую редакцию документа в официальном источнике.</p>
