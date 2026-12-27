@@ -164,6 +164,27 @@ async function changeInterval(source: LawSource, event: Event) {
     error.value = e instanceof Error ? e.message : "Не удалось изменить расписание";
   }
 }
+async function changeSourceScope(source: LawSource, event: Event) {
+  const value = (event.target as HTMLSelectElement).value as "unknown" | "federal";
+  if (value === source.default_territory_level) return;
+  error.value = "";
+  try {
+    await api.updateLawSource(source.id, {
+      default_territory_level: value,
+      default_territory_code: value === "federal" ? "RU" : null,
+    });
+    syncMessage.value = "Территориальный охват источника обновлён. Ранее размеченные вручную публикации не изменены.";
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Не удалось изменить территориальный охват";
+  }
+}
+function sourceScopeLabel(source: LawSource) {
+  if (source.default_territory_level === "federal") return "Федеральный";
+  if (source.default_territory_level === "region") return "Региональный · " + (source.default_territory_code || "код не указан");
+  if (source.default_territory_level === "municipality") return "Муниципальный · " + (source.default_territory_code || "код не указан");
+  return "Требует уточнения";
+}
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
 }
@@ -240,6 +261,7 @@ onMounted(load);
         <p class="muted source-owner">{{ source.owner }}</p>
         <div class="source-meta">
           <div><span>Автопроверка</span><strong>{{ source.is_enabled ? intervalLabel(source.polling_interval_minutes) : source.last_error ? "Приостановлена" : "Не настроена" }}</strong></div>
+          <div><span>Территория публикаций</span><strong>{{ sourceScopeLabel(source) }}</strong></div>
           <div><span>Последняя успешная</span><strong>{{ formatDate(source.last_success_at) }}</strong></div>
           <div><span>Последняя попытка</span><strong>{{ formatDate(source.last_checked_at) }}</strong></div>
         </div>
@@ -252,6 +274,14 @@ onMounted(load);
           <label>Интервал
             <select :value="source.polling_interval_minutes" @change="changeInterval(source, $event)">
               <option :value="60">1 час</option><option :value="180">3 часа</option><option :value="360">6 часов</option><option :value="720">12 часов</option><option :value="1440">24 часа</option>
+            </select>
+          </label>
+          <label>Охват по умолчанию
+            <select :value="source.default_territory_level" @change="changeSourceScope(source, $event)">
+              <option value="unknown">Требует уточнения</option>
+              <option value="federal">Федеральный</option>
+              <option v-if="source.default_territory_level === 'region'" value="region" disabled>Региональный · {{ source.default_territory_code }}</option>
+              <option v-if="source.default_territory_level === 'municipality'" value="municipality" disabled>Муниципальный · {{ source.default_territory_code }}</option>
             </select>
           </label>
           <button class="secondary-button compact" type="button" @click="toggleSource(source)">{{ source.is_enabled ? "Приостановить" : "Включить" }}</button>
