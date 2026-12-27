@@ -29,3 +29,11 @@ def test_parse_atom_feed():
     assert len(items) == 1
     assert items[0]["external_id"] == "tag:nalog.gov.ru,2026:item-1"
     assert items[0]["published_at"].isoformat() == "2026-12-27T09:00:00+00:00"
+
+
+def test_reject_empty_or_non_feed_response():
+    import pytest
+    with pytest.raises(ValueError):
+        parse_feed(b"<html><body>blocked</body></html>")
+    with pytest.raises(ValueError):
+        parse_feed(b"<rss version='2.0'><channel /></rss>")
