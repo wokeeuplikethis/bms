@@ -5,14 +5,14 @@ from difflib import SequenceMatcher
 
 
 ARTICLE_RE = re.compile(
-    r"(?im)^\\s*Статья\\s+(?P<number>\\d+(?:\\.\\d+)*)\\.?\\s*(?P<title>[^\\n]*)"
+    r"(?im)^\s*Статья\s+(?P<number>\d+(?:\.\d+)*)\.?\s*(?P<title>[^\n]*)"
 )
-PART_RE = re.compile(r"(?m)^\\s*(?P<number>\\d{1,3})\\.\\s+(?=[А-ЯЁA-Z])")
+PART_RE = re.compile(r"(?m)^\s*(?P<number>\d{1,3})\.\s+(?=[А-ЯЁA-Z])")
 
 
 def split_legal_text(text: str) -> list[dict]:
     """Split a plain-text legal act into article/part chunks without inventing legal metadata."""
-    normalized = text.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     matches = list(ARTICLE_RE.finditer(normalized))
     if not matches:
         body = normalized.strip()
