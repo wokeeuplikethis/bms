@@ -64,7 +64,22 @@ def main() -> None:
         return
 
     data_url = f"{PAGE_URL}/{filename}"
-    rows = parse_oktmo_csv(fetch(data_url))
+    raw = fetch(data_url)
+    try:
+        rows = parse_oktmo_csv(raw)
+    except ValueError:
+        decoded = None
+        for encoding in ("utf-8-sig", "cp1251"):
+            try:
+                decoded = raw.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        if decoded is not None:
+            print("Структура CSV Росстата (первые строки):")
+            for line in decoded.splitlines()[:8]:
+                print(repr(line[:500]))
+        raise
     region_codes = {row["region_code"] for row in rows}
     region_names = {row["region_code"]: row["region_name"] for row in rows if row["region_name"]}
     if len(rows) < MIN_MUNICIPALITIES:
