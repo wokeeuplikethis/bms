@@ -1,0 +1,8 @@
+{
+  "source": "https://rosstat.gov.ru/opendata/7708234640-okvedva",
+  "source_file": "data-20261201T0012-structure-20180402T1704.csv",
+  "source_updated": "2026-12-01",
+  "synced_at": "2026-12-27T17:00:50.510025+00:00",
+  "records": 3084,
+  "sha256": "51671b9589907d37d74c10c6da72a8ca5865adb5566640dfd9c6ea7ffe04ccfc"
+}
