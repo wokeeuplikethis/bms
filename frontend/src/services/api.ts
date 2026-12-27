@@ -1,0 +1,35 @@
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api/v1";
+let csrfToken = "";
+export function setCsrfToken(token: string) { csrfToken = token; }
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (["POST", "PATCH", "PUT", "DELETE"].includes((init.method ?? "GET").toUpperCase()) && csrfToken) headers.set("X-CSRF-Token", csrfToken);
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.detail ?? `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+export interface User { id: string; email: string; role: string; }
+export interface Business {
+  id: string; legal_form: "IP" | "LEGAL_ENTITY"; display_name: string;
+  region_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
+}
+export const api = {
+  me: () => request<User>("/auth/me"),
+  login: async (email: string, password: string) => {
+    const result = await request<{user:User;csrf_token:string}>("/auth/login",{method:"POST",body:JSON.stringify({email,password})});
+    setCsrfToken(result.csrf_token); return result.user;
+  },
+  setup: async (setup_token:string,email:string,password:string) => {
+    const result = await request<{user:User;csrf_token:string}>("/auth/setup",{method:"POST",body:JSON.stringify({setup_token,email,password})});
+    setCsrfToken(result.csrf_token); return result.user;
+  },
+  logout: () => request<void>("/auth/logout",{method:"POST"}),
+  businesses: () => request<Business[]>("/businesses"),
+  createBusiness: (payload:Omit<Business,"id">) => request<Business>("/businesses",{method:"POST",body:JSON.stringify(payload)}),
+};
