@@ -13,6 +13,21 @@ const title=ref("");
 const description=ref("");
 const dueAt=ref("");
 const addOpen=ref(false);
+const viewMode=ref<"list"|"calendar">("list");
+const calendarMonth=ref(new Date());
+const weekdays=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+const monthLabel=computed(()=>calendarMonth.value.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}));
+const calendarCells=computed(()=>{
+  const year=calendarMonth.value.getFullYear(),month=calendarMonth.value.getMonth();
+  const first=new Date(year,month,1),offset=(first.getDay()+6)%7,days=new Date(year,month+1,0).getDate();
+  const count=Math.ceil((offset+days)/7)*7;
+  return Array.from({length:count},(_,index)=>{
+    const date=new Date(year,month,index-offset+1);
+    const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+    return {key,day:date.getDate(),inMonth:date.getMonth()===month,items:props.signals.filter(signal=>signal.due_at&&signal.due_at.slice(0,10)===key&&signal.status!=="not_relevant")};
+  });
+});
+function shiftMonth(delta:number){calendarMonth.value=new Date(calendarMonth.value.getFullYear(),calendarMonth.value.getMonth()+delta,1);}
 const filtered=computed(()=>props.signals.filter(s=>filter.value==="all"||s.status===filter.value));
 watch(()=>props.businessId,()=>{filter.value="all";});
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Срок не задан";}
@@ -46,11 +61,26 @@ async function createDeadline(){
     <label>Срок<input v-model="dueAt" type="datetime-local" required/></label>
     <div class="task-create-actions"><button type="button" class="text-button" @click="addOpen=false">Отмена</button><button type="submit" class="primary-button" :disabled="saving">{{saving?"Сохраняем…":"Сохранить задачу"}}</button></div>
   </form>
+  <div class="task-view-switch">
+    <button :class="{active:viewMode==='list'}" @click="viewMode='list'">Список</button>
+    <button :class="{active:viewMode==='calendar'}" @click="viewMode='calendar'">Календарь</button>
+  </div>
+  <div v-if="viewMode==='calendar'" class="task-calendar">
+    <div class="calendar-heading"><button class="text-button" @click="shiftMonth(-1)">‹</button><strong>{{monthLabel}}</strong><button class="text-button" @click="shiftMonth(1)">›</button></div>
+    <div class="calendar-grid calendar-weekdays"><span v-for="day in weekdays" :key="day">{{day}}</span></div>
+    <div class="calendar-grid">
+      <div v-for="cell in calendarCells" :key="cell.key" class="calendar-day" :class="{outside:!cell.inMonth,hasItems:cell.items.length}">
+        <span>{{cell.day}}</span>
+        <small v-for="item in cell.items.slice(0,2)" :key="item.id" :title="item.title">{{item.title}}</small>
+        <small v-if="cell.items.length>2">+{{cell.items.length-2}} ещё</small>
+      </div>
+    </div>
+  </div>
   <div class="task-filters"><button v-for="item in filterOptions" :key="item.id" :class="{active:filter===item.id}" @click="filter=item.id">{{item.label}}</button></div>
   <p v-if="error || props.error" class="error">{{error || props.error}}</p>
   <div v-if="loading" class="panel muted loading-state">Загрузка задач…</div>
   <div v-else-if="!filtered.length" class="panel task-empty"><strong>Задач пока нет</strong><p class="muted">Добавьте собственный срок или дождитесь новых сигналов мониторинга.</p></div>
-  <div v-else class="task-list">
+  <div v-else-if="viewMode==='list'" class="task-list">
     <article v-for="signal in filtered" :key="signal.id" class="panel task-card">
       <div class="task-card-top"><span class="task-type">{{signal.signal_type==="legal_change"?"Изменение закона":signal.signal_type==="procurement"?"Закупка":signal.signal_type==="deadline"?"Задача":"Публикация"}}</span><span class="task-status">{{statusLabel(signal.status)}}</span><span class="task-confidence">Уверенность {{signal.confidence}}%</span></div>
       <h3>{{signal.title}}</h3>
@@ -85,6 +115,16 @@ async function createDeadline(){
 .task-create-form label,.dismiss-reason label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .task-create-form input,.task-create-form textarea,.dismiss-reason textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px}
 .task-create-actions,.task-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.task-view-switch{display:flex;gap:5px}.task-view-switch button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:11px}.task-view-switch button.active{background:var(--surface-2);color:var(--text);border-color:var(--accent)}
+.task-calendar{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.calendar-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;text-transform:capitalize;font-size:13px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calendar-weekdays span{text-align:center;padding:5px 0;color:var(--muted);font-size:10px}
+.calendar-day{min-height:74px;padding:5px;border:1px solid var(--line);border-radius:6px;display:grid;align-content:start;gap:3px;overflow:hidden}
+.calendar-day>span{font-size:11px;font-weight:650}
+.calendar-day.outside{opacity:.35}
+.calendar-day.hasItems{background:var(--surface-2)}
+.calendar-day small{font-size:9px;line-height:1.2;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-filters{display:flex;gap:5px;flex-wrap:wrap}
 .task-filters button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:11px}
 .task-filters button.active{background:var(--surface-2);color:var(--text);border-color:var(--accent)}
