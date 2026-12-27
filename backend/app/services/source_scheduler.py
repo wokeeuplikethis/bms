@@ -3,11 +3,13 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from sqlalchemy import text
+from sqlalchemy import func, text
 
 from app.core.database import SessionLocal
 from app.models.legislation import LawSource
+from app.models.territory import Territory
 from app.services.source_sync import sync_source
+from app.services.oktmo_import import sync_territory_catalog
 from app.services.notification_scheduler import generate_scheduled_notifications
 
 logger = logging.getLogger(__name__)
@@ -79,21 +81,61 @@ def run_due_sources() -> None:
         db.close()
 
 
+def run_territory_catalog_sync(*, only_if_empty: bool = False) -> None:
+    db = SessionLocal()
+    try:
+        active_regions = db.query(func.count(Territory.code)).filter(
+            Territory.level == "region",
+            Territory.is_active.is_(True),
+        ).scalar() or 0
+        if only_if_empty and active_regions:
+            return
+        result = sync_territory_catalog(db)
+        logger.info("Official OKTMO catalog updated: %s", result)
+    except Exception:
+        db.rollback()
+        logger.exception("Official OKTMO catalog update failed; previous catalog is preserved")
+    finally:
+        db.close()
+
+
 def start_source_scheduler() -> None:
     if scheduler.running:
         return
+    now = datetime.now(timezone.utc)
     scheduler.add_job(
         run_due_sources,
         "interval",
         minutes=10,
         id="legislation-source-poll",
         replace_existing=True,
-        next_run_time=datetime.now(timezone.utc) + timedelta(seconds=5),
+        next_run_time=now + timedelta(seconds=5),
+        max_instances=1,
+        coalesce=True,
+    )
+    # Bootstrap the territorial reference data on an empty Development/Production
+    # database, then refresh it daily from the current Rosstat open-data resource.
+    scheduler.add_job(
+        run_territory_catalog_sync,
+        "date",
+        run_date=now + timedelta(seconds=12),
+        kwargs={"only_if_empty": True},
+        id="territory-catalog-bootstrap",
+        replace_existing=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        run_territory_catalog_sync,
+        "cron",
+        hour=3,
+        minute=20,
+        id="territory-catalog-daily",
+        replace_existing=True,
         max_instances=1,
         coalesce=True,
     )
     scheduler.start()
-    logger.info("Legislation polling scheduler started; due sources are checked every 10 minutes")
+    logger.info("Legislation and reference-data schedulers started")
 
 
 def stop_source_scheduler() -> None:
