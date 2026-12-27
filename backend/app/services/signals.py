@@ -188,7 +188,7 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
         due_at = None
         if latest_change and latest_change.effective_from:
             due_at = datetime.combine(latest_change.effective_from, time.min, tzinfo=timezone.utc)
-        verification = "verified" if latest_change and latest_change.is_verified else "unverified"
+        verification = "verified" if latest_change and latest_change.review_status == "confirmed" else "rejected" if latest_change and latest_change.review_status == "rejected" else "unverified"
         reasons = [item.get("explanation", "") for item in result.matched_rules if item.get("explanation")]
         source = {
             "label": source_name,
@@ -226,7 +226,7 @@ def materialize_business_signals(db: Session, business: Business) -> list[Signal
             ).all()
             for change, document, source_name in changes:
                 due_at = datetime.combine(change.effective_from, time.min, tzinfo=timezone.utc) if change.effective_from else None
-                verification = "verified" if change.is_verified else "unverified"
+                verification = "verified" if change.review_status == "confirmed" else "rejected" if change.review_status == "rejected" else "unverified"
                 _upsert_signal(
                     db, business_id=business.id, dedup_key="legal-change:" + str(change.id),
                     signal_type="legal_change", title="Изменение закупочного законодательства: " + document.title,
