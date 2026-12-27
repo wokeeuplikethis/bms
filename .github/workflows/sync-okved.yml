@@ -1,0 +1,50 @@
+name: Sync official OKVED2 catalog
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: okved-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and validate official Rosstat catalog
+        run: python scripts/sync_okved.py
+      - name: Validate backend
+        run: |
+          python -m pip install -r backend/requirements.txt
+          python -m compileall -q backend/app backend/migrations
+          cd backend && pytest -q
+      - name: Validate frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+      - name: Commit catalog only when Rosstat publishes a new version
+        run: |
+          if git diff --quiet -- backend/data/okved.csv backend/data/okved-source.json; then
+            echo "No catalog changes; no commit or deployment required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/data/okved.csv backend/data/okved-source.json
+          git commit -m "data: update official OKVED2 catalog"
+          git push origin HEAD:main
