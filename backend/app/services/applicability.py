@@ -115,7 +115,7 @@ def evaluate_document_applicability(
     else:
         return {"status": "insufficient_data", "status_label": STATUS_LABELS["insufficient_data"], "score": 0, "matched_rules": [], "missing_fields": ["территория документа"], "match_reasons": []}
 
-    document_law = getattr(document, "procurement_law", None)
+    document_law = getattr(document, "law_code", None) or getattr(document, "procurement_law", None)
     selected_law = profile["procurement_law"]
     if document_law and selected_law and selected_law != "both" and selected_law != document_law:
         return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
