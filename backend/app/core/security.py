@@ -1,16 +1,23 @@
 import hashlib
+import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.models.identity import User, UserSession
+from app.models.identity import LoginAttempt, User, UserSession
 
 _password_hasher = PasswordHasher()
 
+LOGIN_WINDOW_MINUTES = 15
+LOGIN_MAX_FAILURES = 5
+
+
 def hash_password(password: str) -> str:
     return _password_hasher.hash(password)
+
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
@@ -18,8 +25,34 @@ def verify_password(password_hash: str, password: str) -> bool:
     except VerifyMismatchError:
         return False
 
+
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def auth_identifier_digest(value: str) -> str:
+    return hmac.new(settings.secret_key.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def login_is_rate_limited(db: Session, email: str, ip_address: str) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=LOGIN_WINDOW_MINUTES)
+    email_hash = auth_identifier_digest("email:" + email.lower())
+    ip_hash = auth_identifier_digest("ip:" + ip_address)
+    attempts = db.query(LoginAttempt).filter(
+        LoginAttempt.attempted_at >= cutoff,
+        or_(LoginAttempt.email_hash == email_hash, LoginAttempt.ip_hash == ip_hash),
+    ).count()
+    return attempts >= LOGIN_MAX_FAILURES
+
+
+def record_failed_login(db: Session, email: str, ip_address: str) -> None:
+    email_hash = auth_identifier_digest("email:" + email.lower())
+    ip_hash = auth_identifier_digest("ip:" + ip_address)
+    db.add(LoginAttempt(email_hash=email_hash, ip_hash=ip_hash))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=1)
+    db.query(LoginAttempt).filter(LoginAttempt.attempted_at < cutoff).delete(synchronize_session=False)
+    db.commit()
+
 
 def create_session(db: Session, user: User) -> tuple[str, str]:
     token = secrets.token_urlsafe(48)
