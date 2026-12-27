@@ -5,8 +5,27 @@ import LoginPage from "./pages/LoginPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import "./styles.css";
 
+const dashboardSections = [
+  ["today", "/today"],
+  ["changes", "/changes"],
+  ["orders", "/procurement"],
+  ["risks", "/risks"],
+  ["tasks", "/tasks"],
+  ["search", "/search"],
+  ["digest", "/reports"],
+  ["profile", "/business"],
+] as const;
+
 const router = createRouter({
   history: createWebHistory(),
-  routes: [{ path: "/login", component: LoginPage }, { path: "/", component: DashboardPage }],
+  routes: [
+    { path: "/login", component: LoginPage },
+    { path: "/", redirect: "/today" },
+    ...dashboardSections.map(([section, path]) => ({
+      path,
+      component: DashboardPage,
+      meta: { section },
+    })),
+  ],
 });
 createApp(App).use(router).mount("#app");
