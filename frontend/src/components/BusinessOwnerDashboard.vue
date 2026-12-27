@@ -36,6 +36,10 @@ function selectSection(section: Section) {
 }
 watch(() => props.initialSection, section => { if (section) activeSection.value = section; });
 
+const signals = ref<BusinessSignal[]>([]);
+const signalsLoading = ref(false);
+const signalsError = ref("");
+const todayDataStatus = ref<Array<{kind:string;label:string}>>([]);
 const feedItems = ref<BusinessFeedItem[]>([]);
 const feedLoading = ref(true);
 const feedError = ref("");
@@ -276,12 +280,27 @@ function formatMoney(value: number | null) {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(value);
 }
 
+async function loadSignals() {
+  signalsLoading.value = true;
+  signalsError.value = "";
+  try {
+    signals.value = await api.businessSignals(props.business.id);
+    const today = await api.todayOverview(props.business.id);
+    todayDataStatus.value = today.data_status;
+  } catch (error) {
+    signalsError.value = error instanceof Error ? error.message : "Не удалось загрузить задачи и сигналы";
+  } finally {
+    signalsLoading.value = false;
+  }
+}
 async function loadWorkspace() {
+  signals.value = [];
   await Promise.all([loadFeed(), loadLegalChanges(), loadProcurementProfile()]);
+  await loadSignals();
 }
 onMounted(loadWorkspace);
 watch(() => props.business.id, loadWorkspace);
-watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks" || section === "digest") loadRisks(); });
+watch(activeSection, (section) => { if (section === "orders" || section === "digest") loadProcurementNotices(); if (section === "risks" || section === "digest") loadRisks(); if (section === "today" || section === "tasks") loadSignals(); });
 </script>
 
 <template>
