@@ -74,6 +74,21 @@ def generate_scheduled_notifications(db: Session) -> None:
                 ).first()
                 if exists:
                     continue
+                # Preserve compatibility with alerts created before episode-aware
+                # keys; only suppress a legacy event with the same urgency/date.
+                legacy_key = "risk:" + str(business.id) + ":" + str(risk.get("id", ""))
+                legacy = db.query(NotificationEvent).filter(
+                    NotificationEvent.dedupe_key == legacy_key
+                ).first()
+                effective_value = risk.get("effective_from")
+                if hasattr(effective_value, "isoformat"):
+                    effective_value = effective_value.isoformat()
+                if (
+                    legacy is not None
+                    and legacy.severity == str(risk.get("severity") or "high")
+                    and str((legacy.payload or {}).get("effective_from") or "") == str(effective_value or "")
+                ):
+                    continue
                 event = NotificationEvent(
                     user_id=owner.id,
                     business_id=business.id,
