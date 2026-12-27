@@ -96,9 +96,10 @@ def build_weekly_rows(business_id: UUID, user: User, db: Session):
                 ProcurementNotice.source_id == source.id,
                 ProcurementNotice.published_at >= since,
             ).order_by(ProcurementNotice.published_at.desc()).limit(1000).all()
-            wanted = {str(code).strip() for code in profile.okpd2_codes}
+            wanted = [str(code).strip() for code in profile.okpd2_codes]
             for notice in notices:
-                matched = sorted(wanted.intersection({str(code).strip() for code in notice.okpd2_codes or []}))
+                notice_codes = {str(code).strip() for code in notice.okpd2_codes or []}
+                matched = sorted(code for code in notice_codes if any(code == selected or code.startswith(selected + ".") for selected in wanted))
                 if not matched:
                     continue
                 rows.append([
