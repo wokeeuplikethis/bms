@@ -239,6 +239,8 @@ def search_business_legal_text(
     if not business:
         raise HTTPException(status_code=404, detail="Business profile not found")
 
+    if valid_from and valid_to and valid_from > valid_to:
+        raise HTTPException(status_code=422, detail="Начало периода не может быть позже его окончания.")
     today = datetime.now(ZoneInfo("Europe/Moscow")).date()
     vector = func.to_tsvector("russian", LegalChunk.content)
     text_query = func.plainto_tsquery("russian", q)
