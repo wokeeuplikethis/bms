@@ -33,7 +33,7 @@ function search() {
   const value = query.value.trim();
   // Catalog search is independent from loading the saved business profile.
   // Keep suggestions available even if the profile read is slow or temporarily fails.
-  if (value.length < 2) { results.value = []; return; }
+  if (value.length < 1) { results.value = []; return; }
   timer = setTimeout(async () => {
     loading.value = true;
     try {
