@@ -184,7 +184,8 @@ def import_okpd2_csv(db: Session, raw: bytes, *, source_version: str | None = No
     if len(rows) < 1000:
         raise ValueError(f"Каталог ОКПД2 выглядит неполным: найдено только {len(rows)} позиций")
     digest = hashlib.sha256(raw).hexdigest()
-    return import_okpd2_rows(db, rows, content_sha256=digest, source_version=source_version)
+    version = source_version or "Росстат: полный классификатор"
+    return import_okpd2_rows(db, rows, content_sha256=digest, source_version=version)
 
 
 def catalog_metadata(db: Session) -> dict:
