@@ -52,11 +52,11 @@ export const api = {
   },
   logout: () => request<void>("/auth/logout",{method:"POST"}),
   startImpersonation: async (businessId:string) => {
-    const result = await request<{user:User;csrf_token:string}>(`/auth/impersonate/${businessId}`,{method:"POST"});
+    const result = await request<{user:User;csrf_token:string}>(`/auth/impersonation/start/${businessId}`,{method:"POST"});
     setCsrfToken(result.csrf_token); return result.user;
   },
   stopImpersonation: async () => {
-    const result = await request<{user:User;csrf_token:string}>("/auth/impersonate/stop",{method:"POST"});
+    const result = await request<{user:User;csrf_token:string}>("/auth/impersonation/stop",{method:"POST"});
     setCsrfToken(result.csrf_token); return result.user;
   },
   businesses: () => request<Business[]>("/businesses"),
