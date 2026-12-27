@@ -309,23 +309,28 @@ onMounted(() => {
           </article>
           <article class="panel admin-overview-card">
             <div class="admin-overview-icon"><BmsIcon name="radio-tower" :size="19" /></div>
-            <span>Источники и публикации</span><strong>Мониторинг</strong>
-            <button class="text-button" @click="adminSection = 'sources'">Открыть источники <BmsIcon name="arrow-up-right" :size="14" /></button>
+            <span>Законодательство</span><strong>Источники</strong>
+            <button class="text-button" @click="adminSection = 'sources'">Управлять источниками <BmsIcon name="arrow-up-right" :size="14" /></button>
           </article>
           <article class="panel admin-overview-card">
             <div class="admin-overview-icon"><BmsIcon name="book-open" :size="19" /></div>
             <span>Справочные данные</span><strong>ОКВЭД</strong>
             <button class="text-button" @click="adminSection = 'catalog'">Открыть справочники <BmsIcon name="arrow-up-right" :size="14" /></button>
           </article>
+          <article class="panel admin-overview-card">
+            <div class="admin-overview-icon"><BmsIcon name="orders" :size="19" /></div>
+            <span>ЕИС и закупки</span><strong>Доступ</strong>
+            <button class="text-button" @click="adminSection = 'procurement'">Проверить подключение <BmsIcon name="arrow-up-right" :size="14" /></button>
+          </article>
         </div>
         <div class="panel admin-module-status">
           <div class="section-heading"><h2>Состояние модулей</h2><span class="muted">Фактическая готовность</span></div>
           <div class="module-list">
             <div class="module-row"><span class="module-dot active"></span><span>Авторизация и профили бизнеса</span><span class="module-status ready">Работает</span></div>
-            <div class="module-row"><span class="module-dot active"></span><span>Реестр источников и сбор публикаций</span><span class="module-status ready">Базовый сбор работает</span></div>
-            <div class="module-row"><span class="module-dot"></span><span>Полнотекстовые редакции НПА и юридически проверенные diff</span><span class="module-status">В разработке</span></div>
-            <div class="module-row"><span class="module-dot"></span><span>ЕИС, закупки и история контрактов</span><span class="module-status">Не подключено</span></div>
-            <div class="module-row"><span class="module-dot"></span><span>Гибридный поиск и AI-анализ</span><span class="module-status">Не подключено</span></div>
+            <div class="module-row"><span class="module-dot active"></span><span>Реестр источников и сбор публикаций</span><span class="module-status ready">Часть источников работает</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>Официальные редакции НПА и проверка diff</span><span class="module-status">Импорт требует проверки</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>ЕИС: схема и подбор закупок</span><span class="module-status">Доступ ожидает регистрации</span></div>
+            <div class="module-row"><span class="module-dot"></span><span>Поиск: PostgreSQL FTS + similarity + RRF</span><span class="module-status ready">Базовый поиск работает</span></div>
           </div>
         </div>
       </section>
