@@ -116,6 +116,7 @@ def save_procurement_profile(
         business_id=business.id,
         okpd2_codes=profile.okpd2_codes or [],
         procurement_law=profile.procurement_law,
+        participation_status=profile.participation_status,
         min_amount=profile.min_amount,
         max_amount=profile.max_amount,
         experience_years=profile.experience_years,
