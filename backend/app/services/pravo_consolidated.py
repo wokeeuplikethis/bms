@@ -25,11 +25,11 @@ MAX_API_RESPONSE_BYTES = 8 * 1024 * 1024
 TARGET_LAWS = (
     {
         "number": "44-ФЗ",
-        "title_contains": "контрактной системе в сфере закупок",
+        "law_code": "44_fz",
     },
     {
         "number": "223-ФЗ",
-        "title_contains": "закупках товаров, работ, услуг отдельными видами юридических лиц",
+        "law_code": "223_fz",
     },
 )
 
@@ -242,10 +242,9 @@ def _find_target_document(client: httpx.Client, target: dict) -> dict:
     )
     candidates = []
     for item in payload.get("docs") or []:
-        title = re.sub(r"\s+", " ", str(item.get("docnames") or "")).strip()
-        if target["title_contains"].casefold() not in title.casefold():
-            continue
-        if re.search(r"внесении\s+изменений", title, re.IGNORECASE):
+        official_number = re.sub(r"\s+", "", str(item.get("docpass0number") or "")).casefold()
+        expected_number = re.sub(r"\s+", "", target["number"]).casefold()
+        if official_number != expected_number:
             continue
         candidates.append(item)
     if not candidates:
@@ -341,7 +340,8 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                         raw_metadata={},
                         territory_level="federal",
                         territory_code="RU",
-                        procurement_law="44_fz" if target["number"] == "44-ФЗ" else "223_fz",
+                        procurement_law=target["law_code"],
+                        law_code=target["law_code"],
                     )
                     db.add(document)
                     db.flush()
@@ -422,7 +422,8 @@ def sync_pravo_consolidated_source(db: Session, source: LawSource) -> dict:
                 document.document_type = "normative_base_text"
                 document.territory_level = "federal"
                 document.territory_code = "RU"
-                document.procurement_law = "44_fz" if target["number"] == "44-ФЗ" else "223_fz"
+                document.procurement_law = target["law_code"]
+                document.law_code = target["law_code"]
                 document.legal_status = map_official_status(metadata.get("docstate"))
                 document.content_hash = current["content_hash"]
                 document.raw_metadata = {
