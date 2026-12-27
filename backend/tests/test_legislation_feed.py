@@ -44,3 +44,63 @@ def test_reject_feed_entries_without_required_fields():
     payload = b"<rss version='2.0'><channel><item><title>Missing link and id</title></item></channel></rss>"
     with pytest.raises(ValueError, match="title/link/id"):
         parse_feed(payload)
+
+
+
+def test_parse_vetis_html_listing():
+    from app.services.source_sync import parse_vetis_listing
+
+    html = """
+    <html><body>
+      <a href="/vetrf/news/48644.html">Россельхознадзор сообщает о новом порядке контроля жирового баланса в компоненте Меркурий</a>
+      <a href="/vetrf/news/48644.html">Подробнее</a>
+      <a href="https://example.com/elsewhere">Внешняя ссылка</a>
+    </body></html>
+    """
+    items = parse_vetis_listing(html, "https://vetrf.ru/vetrf/news/")
+    assert len(items) == 1
+    assert items[0]["external_id"] == "https://vetrf.ru/vetrf/news/48644.html"
+    assert "жирового баланса" in items[0]["title"]
+
+
+def test_parse_vetis_article_extracts_date_and_text():
+    from app.services.source_sync import parse_vetis_article
+
+    html = """
+    <html><body>
+      <p>16 декабря 2026 г.</p>
+      <h3>Новый порядок контроля жирового баланса</h3>
+      <p>С 1 марта 2027 года модуль Меркурия будет переведен в запретительный режим.</p>
+    </body></html>
+    """
+    result = parse_vetis_article(html)
+    assert result["published_at"].isoformat() == "2026-12-16T00:00:00+00:00"
+    assert "запретительный режим" in result["summary"]
+
+
+def test_dairy_business_receives_vetis_merc_summary():
+    from app.services.business_relevance import match_business_document
+
+    result = match_business_document(
+        "Новый порядок контроля жирового баланса в компоненте Меркурий",
+        "С 1 марта 2027 года вводится запретительный режим для производственных транзакций.",
+        ["10.51.3"],
+        "USN",
+        "Санкт-Петербург",
+    )
+    assert result is not None
+    assert result["category"] == "Ветеринарный контроль и «Меркурий»"
+    assert result["relevance_level"] == "high"
+
+
+def test_unrelated_central_bank_news_is_not_shown_to_dairy_business():
+    from app.services.business_relevance import match_business_document
+
+    result = match_business_document(
+        "Информация о ценных бумагах, принимаемых в обеспечение по кредитам Банка России",
+        "Официальное сообщение регулятора.",
+        ["10.51.3"],
+        "USN",
+        "Санкт-Петербург",
+    )
+    assert result is None
