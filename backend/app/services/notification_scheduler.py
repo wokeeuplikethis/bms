@@ -94,9 +94,8 @@ def generate_scheduled_notifications(db: Session) -> None:
                 except IntegrityError:
                     db.rollback()
 
-        if digest_enabled and weekly_window:
-            year, week, _ = now.isocalendar()
-            dedupe_key = "weekly:" + str(business.id) + ":" + str(year) + "-W" + str(week)
+        if digest_enabled and digest_period:
+            dedupe_key = "weekly:" + str(business.id) + ":" + digest_period
             exists = db.query(NotificationEvent.id).filter(
                 NotificationEvent.dedupe_key == dedupe_key
             ).first()
