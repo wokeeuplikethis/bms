@@ -20,6 +20,8 @@ export interface Business {
   region_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
 }
 export interface OkvedItem { code: string; name: string; is_primary: boolean; }
+export interface Okpd2SearchItem { code:string; name:string; parent_code:string|null; level:number; }
+export interface Okpd2CatalogStatus { source:string; source_url:string; automatic_updates:boolean; version:string|null; source_updated:string|null; synced_at:string|null; records:number; content_sha256:string|null; }
 export interface OkvedCatalogStatus {
   source: string; automatic_updates: boolean; version: string | null;
   synced_at: string | null; source_updated?: string | null; records: number;
@@ -73,6 +75,18 @@ export const api = {
   searchOkved: (q:string) => request<Pick<OkvedItem,"code"|"name">[]>(`/okved/search?q=${encodeURIComponent(q)}`),
   saveOkved: (businessId:string,codes:string[]) => request<OkvedItem[]>(`/businesses/${businessId}/okved`,{method:"PUT",body:JSON.stringify({codes})}),
   okvedCatalogStatus: () => request<OkvedCatalogStatus>("/okved/catalog-status"),
+  searchOkpd2: (q:string,limit=30) => request<Okpd2SearchItem[]>("/okpd2/search?q="+encodeURIComponent(q)+"&limit="+limit),
+  okpd2CatalogStatus: () => request<Okpd2CatalogStatus>("/okpd2/catalog-status"),
+  uploadOkpd2Catalog: async (file: File) => {
+    const headers = new Headers({ "Content-Type": "text/csv" });
+    if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
+    const response = await fetch(API_BASE+"/okpd2/import", { method: "POST", headers, body: file, credentials: "include" });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.detail ?? "Request failed ("+response.status+")");
+    }
+    return response.json() as Promise<Okpd2CatalogStatus & { imported:number }>;
+  },
   uploadOkvedCatalog: async (file: File) => {
     const headers = new Headers({ "Content-Type": "text/csv" });
     if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
