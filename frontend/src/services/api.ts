@@ -84,7 +84,7 @@ export const api = {
   searchOkpd2: (q:string,limit=30) => request<Okpd2SearchItem[]>("/okpd2/search?q="+encodeURIComponent(q)+"&limit="+limit),
   okpd2CatalogStatus: () => request<Okpd2CatalogStatus>("/okpd2/catalog-status"),
   uploadOkpd2Catalog: async (file: File) => {
-    const headers = new Headers({ "Content-Type": "text/csv" });
+    const headers = new Headers({ "Content-Type": file.type || "text/csv", "X-File-Name": file.name });
     if (csrfToken) headers.set("X-CSRF-Token", csrfToken);
     const response = await fetch(API_BASE+"/okpd2/import", { method: "POST", headers, body: file, credentials: "include" });
     if (!response.ok) {
