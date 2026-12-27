@@ -1,8 +1,30 @@
 <script setup lang="ts">
+import { onMounted, ref } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
-import type { Business } from "../services/api";
+import { api, type Business, type BusinessFeedItem } from "../services/api";
 
-defineProps<{ business: Business }>();
+const props = defineProps<{ business: Business }>();
+const feedItems = ref<BusinessFeedItem[]>([]);
+const feedLoading = ref(true);
+const feedError = ref("");
+async function loadFeed() {
+  feedLoading.value = true;
+  feedError.value = "";
+  try {
+    feedItems.value = await api.businessFeed(props.business.id);
+  } catch (error) {
+    feedError.value = error instanceof Error ? error.message : "Не удалось загрузить персональную ленту";
+  } finally {
+    feedLoading.value = false;
+  }
+}
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+}
+function documentStatus(item: BusinessFeedItem) {
+  return item.legal_status === "informational" ? "Официальная информация ведомства" : "Статус документа требует проверки";
+}
+onMounted(loadFeed);
 const emit = defineEmits<{ edit: [] }>();
 const topics = [
   { title: "Госзакупки и контракты", description: "44-ФЗ, 223-ФЗ, требования заказчиков, участие в закупках и изменения правил.", tag: "Закупки" },
@@ -51,15 +73,32 @@ const topics = [
           <p class="eyebrow">ПЕРСОНАЛЬНАЯ ЛЕНТА</p>
           <h2>Что изменилось для вашего бизнеса</h2>
         </div>
-        <span class="owner-count">Персональная выдача настраивается</span>
+        <span class="owner-count">{{ feedItems.length ? `${feedItems.length} подходящих публикаций` : "Персональная выдача" }}</span>
       </div>
-      <div class="panel owner-empty">
+      <div v-if="feedLoading" class="panel owner-empty">Подбираем публикации под профиль бизнеса…</div>
+      <div v-else-if="feedError" class="panel owner-empty owner-feed-error">{{ feedError }}</div>
+      <div v-else-if="!feedItems.length" class="panel owner-empty">
         <div class="owner-empty-icon">⌕</div>
         <div>
-          <h3>Подключаем профильные источники</h3>
-          <p>Сейчас BMS получает общие публикации Банка России, но не выдаёт их за изменения, относящиеся к вашей компании. Нормативные акты, закупки и отраслевые требования ещё не подключены к персональной выдаче.</p>
-          <p class="owner-empty-note">Как только источник и влияние изменения будут проверены, здесь появится карточка с сутью нововведения, датой вступления в силу, ссылкой на первоисточник и конкретным действием для бизнеса.</p>
+          <h3>Пока нет подходящих публикаций</h3>
+          <p>Общие новости ведомств не попадают в эту ленту. Здесь отображаются только материалы, которые совпадают с вашим ОКВЭД, налоговым режимом или регионом. Отраслевые источники и нормативные акты продолжают подключаться.</p>
+          <p class="owner-empty-note">Для каждой публикации BMS покажет, почему она относится к бизнесу, что именно изменилось и ссылку на официальный первоисточник.</p>
         </div>
+      </div>
+      <div v-else class="owner-document-list">
+        <article v-for="item in feedItems" :key="item.id" class="panel owner-document">
+          <div class="owner-document-meta">
+            <span class="owner-document-category">{{ item.category }}</span>
+            <span>{{ item.source_name }} · {{ formatDate(item.published_at || item.first_seen_at) }}</span>
+          </div>
+          <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
+          <div class="owner-relevance"><strong>Почему это важно:</strong> {{ item.relevance_reason }}</div>
+          <div class="owner-document-footer">
+            <span>{{ documentStatus(item) }}</span>
+            <a :href="item.document_url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -104,6 +143,17 @@ const topics = [
 .owner-empty h3 { margin:1px 0 7px; font-size:15px; }
 .owner-empty p { max-width:780px; margin:0; color:var(--muted); font-size:12px; line-height:1.6; }
 .owner-empty-note { margin-top:9px !important; }
+.owner-document-list { display:grid; gap:12px; }
+.owner-document { padding:18px 20px; }
+.owner-document-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--muted); font-size:11px; }
+.owner-document-category { color:var(--text); font-weight:650; }
+.owner-document h3 { margin:10px 0 7px; font-size:15px; line-height:1.45; }
+.owner-document h3 a,.owner-document-footer a { color:inherit; text-decoration:none; }
+.owner-document-summary { margin:0; color:var(--muted); font-size:12px; line-height:1.6; white-space:pre-line; }
+.owner-relevance { margin-top:12px; padding:10px 12px; border-left:2px solid var(--line); color:var(--muted); font-size:11px; line-height:1.5; }
+.owner-relevance strong { color:var(--text); }
+.owner-document-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:12px; color:var(--muted); font-size:10px; }
+.owner-feed-error { color:#e88a8a; }
 .owner-topic-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .owner-topic { padding:17px; min-width:0; }
 .owner-topic>span { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
