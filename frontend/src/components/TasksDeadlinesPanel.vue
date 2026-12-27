@@ -17,6 +17,7 @@ watch(()=>props.businessId,()=>{filter.value="all";});
 function formatDate(value:string|null){return value?new Date(value).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"}):"Срок не задан";}
 function statusLabel(value:BusinessSignal["status"]){return value==="in_progress"?"В работе":value==="completed"?"Выполнено":value==="not_relevant"?"Не касается":"Новое";}
 function verificationLabel(value:BusinessSignal["verification_status"]){return value==="verified"?"Проверено":value==="source_data"?"Источник данных":value==="rejected"?"Отклонено":"Требует проверки";}
+function scoreExplanation(signal:BusinessSignal){const b=signal.scoring_breakdown;return `Срочность ${b.urgency} × ${b.urgency_weight} + влияние ${b.impact} × ${b.impact_weight} = ${signal.significance}. Уверенность рассчитывается отдельно по заполненности профиля, качеству совпадения и проверке источника.`;}
 async function updateStatus(signal:BusinessSignal,status:BusinessSignal["status"]){
   error.value="";
   if(status==="not_relevant"){if(dismissReasonId.value!==signal.id){dismissReasonId.value=signal.id;dismissReason.value="";return;}if(dismissReason.value.trim().length<5){error.value="Укажите причину (не менее пяти символов).";return;}}
@@ -55,6 +56,7 @@ async function createDeadline(){
       <div class="task-score-row"><span>Значимость {{signal.significance}}/100</span><span>{{verificationLabel(signal.verification_status)}}</span><span v-if="signal.due_at">Срок: {{formatDate(signal.due_at)}}</span></div>
       <p class="task-reason">{{signal.why_relevant}}</p>
       <p class="task-action">{{signal.recommended_action}}</p>
+      <details class="task-score-details"><summary>Как рассчитаны показатели</summary><p>{{scoreExplanation(signal)}}</p></details>
       <a v-if="signal.sources[0]?.url" :href="signal.sources[0].url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a>
       <div v-if="signal.status==='new'||signal.status==='in_progress'" class="task-actions">
         <button v-if="signal.status==='new'" class="secondary-button" :disabled="saving" @click="updateStatus(signal,'in_progress')">В работу</button>
@@ -90,7 +92,7 @@ async function createDeadline(){
 .task-card h3{margin:0;font-size:14px;line-height:1.45}
 .task-what,.task-reason,.task-action{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
 .task-action{padding:9px 11px;border-radius:8px;background:var(--surface-2)}
-.task-card a{font-size:12px;color:var(--text);text-decoration:none}
+.task-card a{font-size:12px;color:var(--text);text-decoration:none}.task-score-details{font-size:11px;color:var(--muted)}.task-score-details summary{cursor:pointer}.task-score-details p{margin:5px 0;line-height:1.5}
 .dismiss-reason{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px}
 .task-dismiss-note{font-size:11px;color:var(--muted);margin:0}
 .task-empty{padding:20px}.task-empty p{margin:6px 0 0;font-size:12px}
