@@ -12,6 +12,7 @@ import ProcurementSourcePanel from "../components/ProcurementSourcePanel.vue";
 import LegalChangeReviewPanel from "../components/LegalChangeReviewPanel.vue";
 import NotificationCenter from "../components/NotificationCenter.vue";
 import AdminAuditPanel from "../components/AdminAuditPanel.vue";
+import TerritoryCatalogPanel from "../components/TerritoryCatalogPanel.vue";
 
 const router = useRouter();
 const user = ref<User | null>(null);
@@ -199,7 +200,7 @@ onMounted(() => {
         <button :class="{ active: adminSection === 'catalog' }" @click="adminSection = 'catalog'"><span class="admin-nav-icon"><BmsIcon name="book-open" :size="19" /></span><span class="admin-nav-label">Справочники</span></button>
       </nav>
       <div v-if="impersonationError" class="error impersonation-error">{{ impersonationError }}</div>
-      <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><OkvedCatalogImport /><Okpd2CatalogImport /></div>
+      <div v-if="user?.role === 'admin' && !user?.is_impersonating && adminSection === 'catalog'" class="section-block"><TerritoryCatalogPanel /><OkvedCatalogImport /><Okpd2CatalogImport /></div>
       <LegislationPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" :can-sync="true" />
       <LegalChangeReviewPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
       <AdminAuditPanel v-if="user && user.role === 'admin' && !user.is_impersonating && adminSection === 'sources'" />
