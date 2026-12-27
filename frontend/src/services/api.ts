@@ -65,7 +65,7 @@ export interface AdminLegalChangeItem { id:string; document_title:string; source
 export interface RiskItem { id:string; kind:string; severity:"critical"|"high"|"medium"|"low"|"info"; title:string; description:string; action:string; source_url:string|null; effective_from:string|null; verification_state:string; source_name?:string; section_path?:string|null; match_reasons:string[]; }
 export interface AdminAuditItem { id:string; actor_email:string|null; action:string; entity_type:string; entity_id:string|null; details:Record<string,unknown>; created_at:string; }
 export interface NotificationItem { id:string; business_id:string|null; kind:string; severity:string; title:string; body:string; payload:Record<string,unknown>; created_at:string; read_at:string|null; }
-export interface NotificationPreferences { weekly_digest_enabled:boolean; urgent_risks_enabled:boolean; }
+export interface NotificationPreferences { weekly_digest_enabled:boolean; urgent_risks_enabled:boolean; timezone_name:string; }
 export interface NotificationFeed { items:NotificationItem[]; unread_count:number; preferences:NotificationPreferences; }
 export interface RiskFeed { items:RiskItem[]; data_gaps:string[]; summary:{total:number;urgent:number;legal_changes:number;procurement_deadlines:number;source_connected:boolean;profile_configured:boolean}; assessment_at:string; disclaimer:string; }
 export interface ProcurementProfile { business_id:string; okpd2_codes:string[]; procurement_law:"44_fz"|"223_fz"|"both"; participation_status:"unknown"|"not_participating"|"planning"|"participating"; min_amount:number|null; max_amount:number|null; experience_years:number|null; }
