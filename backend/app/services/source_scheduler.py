@@ -1,39 +1,54 @@
 import logging
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import text
 
-from app.core.database import SessionLocal, engine
+from app.core.database import SessionLocal
 from app.models.legislation import LawSource
 from app.services.source_sync import sync_source
 
 logger = logging.getLogger(__name__)
-_LOCK_KEY = 731904222
+_LOCK_NAME = "legislation-source-poll"
+_LOCK_LEASE = timedelta(minutes=15)
 scheduler = BackgroundScheduler(timezone="UTC")
 
 
 def run_due_sources() -> None:
-    lock_connection = engine.connect()
-    lock_acquired = False
     db = SessionLocal()
+    owner_token = uuid4().hex
+    lock_acquired = False
     try:
-        lock_acquired = bool(lock_connection.execute(
-            text("SELECT pg_try_advisory_lock(:lock_key)"),
-            {"lock_key": _LOCK_KEY},
-        ).scalar())
-        lock_connection.commit()
-        if not lock_acquired:
-            logger.warning("Legislation polling skipped: another replica holds the scheduler lock")
-            return
-        logger.info("Legislation source polling started")
-
         now = datetime.now(timezone.utc)
+        acquired = db.execute(
+            text("""
+                UPDATE scheduler_locks
+                SET owner_token = :owner_token, locked_until = :locked_until
+                WHERE lock_name = :lock_name
+                  AND (locked_until IS NULL OR locked_until < :now)
+                RETURNING lock_name
+            """),
+            {
+                "owner_token": owner_token,
+                "locked_until": now + _LOCK_LEASE,
+                "lock_name": _LOCK_NAME,
+                "now": now,
+            },
+        ).scalar()
+        db.commit()
+        lock_acquired = bool(acquired)
+        if not lock_acquired:
+            logger.warning("Legislation polling skipped: another replica holds the scheduler lease")
+            return
+
+        logger.info("Legislation source polling started")
         sources = db.query(LawSource).filter(
             LawSource.is_enabled.is_(True),
             LawSource.access_mode.in_(["rss", "html"]),
         ).all()
         for source in sources:
+            now = datetime.now(timezone.utc)
             due = source.last_checked_at is None or (
                 now - source.last_checked_at >= timedelta(minutes=source.polling_interval_minutes)
             )
@@ -41,15 +56,25 @@ def run_due_sources() -> None:
                 result = sync_source(db, source)
                 logger.info("Legislation source polling result: %s", result)
         logger.info("Legislation source polling finished")
+    except Exception:
+        db.rollback()
+        logger.exception("Legislation source polling failed")
     finally:
         if lock_acquired:
             try:
-                lock_connection.execute(text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": _LOCK_KEY})
-                lock_connection.commit()
+                db.execute(
+                    text("""
+                        UPDATE scheduler_locks
+                        SET owner_token = NULL, locked_until = NULL
+                        WHERE lock_name = :lock_name AND owner_token = :owner_token
+                    """),
+                    {"lock_name": _LOCK_NAME, "owner_token": owner_token},
+                )
+                db.commit()
             except Exception:
-                lock_connection.rollback()
+                db.rollback()
+                logger.exception("Failed to release legislation scheduler lease")
         db.close()
-        lock_connection.close()
 
 
 def start_source_scheduler() -> None:
