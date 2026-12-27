@@ -14,7 +14,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
-export interface User { id: string; email: string; role: string; }
+export interface User { id: string; email: string; role: string; is_impersonating?: boolean; admin_email?: string | null; impersonated_business_id?: string | null; }
 export interface Business {
   id: string; legal_form: "IP" | "LEGAL_ENTITY"; display_name: string;
   region_code: string | null; municipality: string | null; tax_regime: string | null; has_employees: boolean | null;
@@ -51,6 +51,14 @@ export const api = {
     setCsrfToken(result.csrf_token); return result.user;
   },
   logout: () => request<void>("/auth/logout",{method:"POST"}),
+  startImpersonation: async (businessId:string) => {
+    const result = await request<{user:User;csrf_token:string}>(`/auth/impersonate/${businessId}`,{method:"POST"});
+    setCsrfToken(result.csrf_token); return result.user;
+  },
+  stopImpersonation: async () => {
+    const result = await request<{user:User;csrf_token:string}>("/auth/impersonate/stop",{method:"POST"});
+    setCsrfToken(result.csrf_token); return result.user;
+  },
   businesses: () => request<Business[]>("/businesses"),
   createBusiness: (payload:BusinessPayload) => request<Business>("/businesses",{method:"POST",body:JSON.stringify(payload)}),
   updateBusiness: (id:string,payload:Partial<BusinessPayload>) => request<Business>(`/businesses/${id}`,{method:"PATCH",body:JSON.stringify(payload)}),
