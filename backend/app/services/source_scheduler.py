@@ -9,6 +9,7 @@ from app.core.database import SessionLocal
 from app.models.legislation import LawSource
 from app.services.source_sync import sync_source
 from app.services.notification_scheduler import generate_scheduled_notifications
+from app.services.oktmo_import import sync_territory_catalog_from_github
 
 logger = logging.getLogger(__name__)
 _LOCK_NAME = "legislation-source-poll"
@@ -79,6 +80,18 @@ def run_due_sources() -> None:
         db.close()
 
 
+
+def run_territory_catalog_sync() -> None:
+    db = SessionLocal()
+    try:
+        result = sync_territory_catalog_from_github(db)
+        logger.info("Official territorial catalog check completed: %s", result)
+    except Exception:
+        db.rollback()
+        logger.exception("Official territorial catalog check failed; the previous catalog remains active")
+    finally:
+        db.close()
+
 def start_source_scheduler() -> None:
     if scheduler.running:
         return
@@ -93,8 +106,29 @@ def start_source_scheduler() -> None:
         max_instances=1,
         coalesce=True,
     )
+    # GitHub Actions validates and refreshes the Rosstat snapshot at 04:23 UTC.
+    # Pull the signed-by-hash normalized snapshot afterwards, without requiring a
+    # Railway redeployment, and also reconcile once shortly after app startup.
+    scheduler.add_job(
+        run_territory_catalog_sync,
+        "date",
+        run_date=now + timedelta(seconds=15),
+        id="territory-catalog-bootstrap",
+        replace_existing=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        run_territory_catalog_sync,
+        "cron",
+        hour=5,
+        minute=0,
+        id="territory-catalog-daily",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
     scheduler.start()
-    logger.info("Legislation source scheduler started")
+    logger.info("Legislation and territorial catalog schedulers started")
 
 
 def stop_source_scheduler() -> None:
