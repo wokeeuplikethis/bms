@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import text
 
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, engine
 from app.models.legislation import LawSource
 from app.services.source_sync import sync_source
 
@@ -12,13 +12,15 @@ scheduler = BackgroundScheduler(timezone="UTC")
 
 
 def run_due_sources() -> None:
-    db = SessionLocal()
+    lock_connection = engine.connect()
     lock_acquired = False
+    db = SessionLocal()
     try:
-        lock_acquired = bool(db.execute(
+        lock_acquired = bool(lock_connection.execute(
             text("SELECT pg_try_advisory_lock(:lock_key)"),
             {"lock_key": _LOCK_KEY},
         ).scalar())
+        lock_connection.commit()
         if not lock_acquired:
             return
 
@@ -36,11 +38,12 @@ def run_due_sources() -> None:
     finally:
         if lock_acquired:
             try:
-                db.execute(text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": _LOCK_KEY})
-                db.commit()
+                lock_connection.execute(text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": _LOCK_KEY})
+                lock_connection.commit()
             except Exception:
-                db.rollback()
+                lock_connection.rollback()
         db.close()
+        lock_connection.close()
 
 
 def start_source_scheduler() -> None:
