@@ -1,5 +1,6 @@
 import secrets
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -22,13 +23,32 @@ def get_current_session(request: Request, db: Session = Depends(get_db)) -> tupl
     return user, session
 
 
-def get_current_user(context: tuple[User, UserSession] = Depends(get_current_session)) -> User:
-    return context[0]
+def effective_user(context: tuple[User, UserSession], db: Session):
+    admin, session = context
+    if not session.impersonated_user_id:
+        return admin
+    target = db.get(User, session.impersonated_user_id)
+    if not target or not target.is_active or admin.role != "admin":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Тестовая сессия недействительна")
+    # Never mutate the persisted User row: an administrator is always a regular user in test mode.
+    return SimpleNamespace(
+        id=target.id,
+        email=target.email,
+        role="user",
+        is_active=target.is_active,
+        is_impersonating=True,
+        admin_email=admin.email,
+        impersonated_business_id=str(session.impersonated_business_id) if session.impersonated_business_id else None,
+    )
 
 
-def require_csrf(request: Request, context: tuple[User, UserSession] = Depends(get_current_session)) -> User:
+def get_current_user(context: tuple[User, UserSession] = Depends(get_current_session), db: Session = Depends(get_db)):
+    return effective_user(context, db)
+
+
+def require_csrf(request: Request, context: tuple[User, UserSession] = Depends(get_current_session), db: Session = Depends(get_db)):
     csrf = request.headers.get("X-CSRF-Token", "")
     supplied_hash = digest(csrf) if csrf else ""
     if not csrf or not secrets.compare_digest(supplied_hash, context[1].csrf_hash):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
-    return context[0]
+    return effective_user(context, db)
