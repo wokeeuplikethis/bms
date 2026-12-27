@@ -104,6 +104,8 @@ def sync_sources(user: User = Depends(require_csrf), db: Session = Depends(get_d
         raise HTTPException(status_code=403, detail="Administrator access required")
     sources = db.query(LawSource).filter(LawSource.is_enabled.is_(True), LawSource.access_mode.in_(["rss", "html", "pravo_consolidated"])).order_by(LawSource.name).all()
     results = [sync_source(db, source) for source in sources]
+    record_admin_audit(db, user.id, "legislation.sync", "law_sources", None, {"sources_checked": len(results), "items_created": sum(int(item.get("items_created", 0) or 0) for item in results), "failed": sum(1 for item in results if item.get("status") != "success")})
+    db.commit()
     return SourceSyncResponse(results=results)
 
 
