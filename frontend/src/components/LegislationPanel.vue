@@ -109,7 +109,7 @@ onMounted(load);
     <div v-else class="source-grid">
       <article v-for="source in sources" :key="source.id" class="panel source-card">
         <div class="source-top">
-          <span class="source-dot" :class="{ enabled: source.is_enabled, failed: !!source.last_error }"></span>
+          <span class="source-dot" :class="{ enabled: source.is_enabled, failed: !!source.last_error, ok: !!source.last_success_at && !source.last_error }"></span>
           <span class="source-kind">{{ source.content_class === "official_news" ? "ОФИЦИАЛЬНЫЕ НОВОСТИ" : "НОРМАТИВНЫЕ АКТЫ" }}</span>
           <span class="source-state" :class="sourceStateClass(source)">{{ sourceState(source) }}</span>
         </div>
@@ -131,7 +131,7 @@ onMounted(load);
     </div>
     <div v-if="!loading && !documents.length" class="panel empty-documents">
       <strong>Пока нет полученных публикаций</strong>
-      <p class="muted">Пока нет сохранённых записей. Все три RSS-источника оставлены в реестре, но автоматический опрос временно приостановлен: ФНС вернула пустой канал, портал правовой информации не ответил из Railway, а RSS Минфина вернул HTTP 404. BMS не показывает такие ответы как публикации.</p>
+      <p class="muted">Пока нет сохранённых записей. Пока нет сохранённых публикаций. Банк России подключён как рабочий RSS-источник; остальные ленты приостановлены после проверки: ФНС вернула пустой канал, портал правовой информации не ответил из Railway, RSS Минфина вернул HTTP 404.</p>
     </div>
     <div v-else class="document-list">
       <article v-for="document in documents" :key="document.id" class="panel document-card">
@@ -168,7 +168,7 @@ onMounted(load);
 .source-top { margin-bottom:12px; }
 .source-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex:0 0 auto; }
 .source-dot.enabled { background:#d3a54c; }
-.source-dot.failed { background:#e16f6f; }
+.source-dot.failed { background:#e16f6f; }\n.source-dot.ok { background:#35b779; }
 .source-kind,.document-class { font-size:10px; letter-spacing:.045em; color:var(--muted); }
 .source-state { margin-left:auto; font-size:10px; color:var(--muted); }
 .source-state.ok { color:#35b779; }
