@@ -18,6 +18,8 @@ from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, So
 from app.schemas.legal_review import LegalChangeVerificationPayload
 from app.services.source_sync import sync_source
 from app.services.business_relevance import match_business_document
+from app.services.audit import record_admin_audit
+from app.models.audit import AdminAuditEvent
 
 router = APIRouter(prefix="/legislation", tags=["legislation monitoring"])
 
@@ -76,11 +78,13 @@ def update_law_source(
             detail="Для этого источника ещё не настроен автоматический коннектор.",
         )
     was_enabled = source.is_enabled
+    before = {"is_enabled": source.is_enabled, "polling_interval_minutes": source.polling_interval_minutes}
     for key, value in values.items():
         setattr(source, key, value)
     if not was_enabled and source.is_enabled:
         source.last_checked_at = None
         source.last_error = None
+    record_admin_audit(db, user.id, "law_source.updated", "law_source", str(source.id), {"before": before, "after": {"is_enabled": source.is_enabled, "polling_interval_minutes": source.polling_interval_minutes}})
     db.commit()
     db.refresh(source)
     return {
@@ -422,6 +426,29 @@ def list_legal_changes_for_review(
     } for change, document, source_name in rows]
 
 
+@router.get("/admin/audit")
+def list_admin_audit(
+    limit: int = Query(default=100, ge=1, le=250),
+    offset: int = Query(default=0, ge=0),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    rows = db.query(AdminAuditEvent, User.email).outerjoin(
+        User, User.id == AdminAuditEvent.actor_user_id
+    ).order_by(AdminAuditEvent.created_at.desc()).offset(offset).limit(limit).all()
+    return [{
+        "id": str(event.id),
+        "actor_email": email,
+        "action": event.action,
+        "entity_type": event.entity_type,
+        "entity_id": event.entity_id,
+        "details": event.details or {},
+        "created_at": event.created_at,
+    } for event, email in rows]
+
+
 @router.patch("/admin/changes/{change_id}/verification")
 def verify_legal_change(
     change_id: UUID,
@@ -441,6 +468,7 @@ def verify_legal_change(
             detail="Для подтверждения укажите основание проверки (не менее 10 символов).",
         )
     change.is_verified = payload.is_verified
+    record_admin_audit(db, user.id, "legal_change.verified" if payload.is_verified else "legal_change.unverified", "legal_change", str(change.id), {"document_id": str(change.document_id), "section_path": change.section_path, "verification_note": note})
     change.verification_note = note
     change.verified_by_user_id = user.id if payload.is_verified else None
     change.verified_at = datetime.now(timezone.utc) if payload.is_verified else None
