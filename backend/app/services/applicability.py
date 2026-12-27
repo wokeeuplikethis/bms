@@ -115,6 +115,11 @@ def evaluate_document_applicability(
     else:
         missing.add("территория документа")
 
+    document_law = getattr(document, "procurement_law", None)
+    selected_law = profile["procurement_law"]
+    if document_law and selected_law and selected_law != "both" and selected_law != document_law:
+        return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
+
     document_forms = list(getattr(document, "legal_forms", []) or [])
     if document_forms and profile["legal_form"] not in document_forms:
         return {"status": "not_relevant", "status_label": STATUS_LABELS["not_relevant"], "score": 0, "matched_rules": [], "missing_fields": [], "match_reasons": []}
