@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import OkvedEditor from "./OkvedEditor.vue";
 import BmsIcon from "./BmsIcon.vue";
-import { api, type Business, type BusinessFeedItem, type ProcurementProfile } from "../services/api";
+import { api, type Business, type BusinessFeedItem, type LegalChunkSearchResult, type ProcurementProfile } from "../services/api";
 
 const props = defineProps<{ business: Business }>();
 const emit = defineEmits<{ edit: [] }>();
@@ -42,7 +42,7 @@ const profileError = ref("");
 const profileSaved = ref(false);
 
 const searchQuery = ref("");
-const searchResults = ref<BusinessFeedItem[]>([]);
+const searchResults = ref<LegalChunkSearchResult[]>([]);
 const searchLoading = ref(false);
 const searchError = ref("");
 const searched = ref(false);
@@ -126,7 +126,7 @@ async function runSearch() {
   searchError.value = "";
   searched.value = true;
   try {
-    searchResults.value = await api.searchBusinessLaw(props.business.id, searchQuery.value.trim());
+    searchResults.value = await api.searchLegalText(props.business.id, searchQuery.value.trim());
   } catch (error) {
     searchError.value = error instanceof Error ? error.message : "Не удалось выполнить поиск";
   } finally {
@@ -227,20 +227,34 @@ watch(() => props.business.id, loadWorkspace);
     </section>
 
     <section v-else-if="activeSection === 'search'" class="owner-section">
-      <div class="owner-section-heading"><div><p class="eyebrow">ПОИСК ПО СОХРАНЁННЫМ ИСТОЧНИКАМ</p><h2>Найти ответ</h2><p class="owner-coverage-note">Пока работает лексический поиск по сохранённым публикациям. Гибридный поиск, reranking и ответы GigaChat будут добавлены следующим этапом.</p></div></div>
+      <div class="owner-section-heading">
+        <div>
+          <p class="eyebrow">ПОИСК ПО ТЕКСТАМ НОРМАТИВНЫХ АКТОВ</p>
+          <h2>Найти ответ в законе</h2>
+          <p class="owner-coverage-note">Поиск выполняется по структурированным фрагментам действующих редакций. В результатах показываются статья, часть, редакция, период действия и ссылка на официальный первоисточник. Будущие и утратившие силу редакции исключены.</p>
+        </div>
+      </div>
       <form class="panel owner-search" @submit.prevent="runSearch">
-        <input v-model="searchQuery" maxlength="200" placeholder="Например: изменения 44-ФЗ для поставщиков" />
+        <input v-model="searchQuery" maxlength="300" placeholder="Например: обеспечение заявки на участие" />
         <button class="primary-button" :disabled="searchLoading">{{ searchLoading ? "Ищем…" : "Найти" }}</button>
       </form>
       <p v-if="searchError" class="error">{{ searchError }}</p>
-      <div v-if="searched && !searchLoading && !searchError && !searchResults.length" class="panel owner-empty">По вашему запросу ничего не найдено в сохранённых публикациях.</div>
+      <div v-if="searched && !searchLoading && !searchError && !searchResults.length" class="panel owner-empty">
+        <div class="owner-empty-icon"><BmsIcon name="search" :size="20" /></div>
+        <div><h3>В действующих редакциях совпадений нет</h3><p>Проверьте формулировку или убедитесь, что официальные тексты нормативных актов уже загружены и проиндексированы. Система не подменяет отсутствие текста результатами поиска по новостям.</p></div>
+      </div>
       <div v-if="searchResults.length" class="owner-document-list">
-        <article v-for="item in searchResults" :key="item.id" class="panel owner-document">
-          <div class="owner-document-meta"><span>{{ item.source_name }}</span><span>{{ formatDate(item.published_at || item.first_seen_at) }}</span></div>
-          <h3><a :href="item.document_url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
-          <p v-if="item.summary" class="owner-document-summary">{{ item.summary }}</p>
-          <div class="owner-relevance">{{ item.relevance_reason }}</div>
-          <div class="owner-document-footer"><span>{{ documentStatus(item) }}</span><a :href="item.document_url" target="_blank" rel="noopener noreferrer">Первоисточник ↗</a></div>
+        <article v-for="item in searchResults" :key="item.id" class="panel owner-document owner-legal-result">
+          <div class="owner-document-meta">
+            <span class="owner-document-category">{{ item.document_title }}</span>
+            <span>{{ item.source_name }}</span>
+          </div>
+          <h3>{{ item.article_number ? `Статья ${item.article_number}` : "Фрагмент нормативного акта" }}<template v-if="item.part_number"> · часть {{ item.part_number }}</template><template v-if="item.heading"> — {{ item.heading }}</template></h3>
+          <p class="owner-document-summary">{{ item.content }}</p>
+          <div class="owner-document-footer">
+            <span>Редакция: {{ item.version_label || "официальная" }}<template v-if="item.effective_from"> · действует с {{ formatDate(item.effective_from) }}</template></span>
+            <a :href="item.source_url" target="_blank" rel="noopener noreferrer">Официальный текст ↗</a>
+          </div>
         </article>
       </div>
     </section>
