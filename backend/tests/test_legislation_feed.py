@@ -37,3 +37,10 @@ def test_reject_empty_or_non_feed_response():
         parse_feed(b"<html><body>blocked</body></html>")
     with pytest.raises(ValueError):
         parse_feed(b"<rss version='2.0'><channel /></rss>")
+
+
+def test_reject_feed_entries_without_required_fields():
+    import pytest
+    payload = b"<rss version='2.0'><channel><item><title>Missing link and id</title></item></channel></rss>"
+    with pytest.raises(ValueError, match="title/link/id"):
+        parse_feed(payload)
