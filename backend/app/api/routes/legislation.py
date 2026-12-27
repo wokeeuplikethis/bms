@@ -20,7 +20,7 @@ from app.models.territory import Territory
 from app.schemas.legislation import LawSourceResponse, LegalDocumentResponse, SourceSyncResponse
 from app.schemas.legal_review import LegalChangeVerificationPayload
 from app.services.source_sync import sync_source
-from app.services.applicability import evaluate_document_applicability, persist_applicability_result
+from app.services.applicability import evaluate_document_applicability, persist_applicability_result, recalculate_applicability
 from app.services.audit import record_admin_audit
 from app.models.audit import AdminAuditEvent
 
@@ -117,6 +117,8 @@ def update_document_applicability(
     document.legal_forms = payload.legal_forms
     document.procurement_law = payload.procurement_law
     document.law_code = payload.law_code
+    db.flush()
+    recalculate_applicability(db, document_ids=[document.id])
     record_admin_audit(
         db, user.id, "legal_document.applicability_updated", "legal_document",
         str(document.id), {"before": before, "after": payload.model_dump()},
