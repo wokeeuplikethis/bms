@@ -74,7 +74,7 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
 }
 function sourceState(source: LawSource) {
-  if (!source.is_enabled) return source.last_error ? "Подключение приостановлено" : "Ручной источник";
+  if (!source.is_enabled) return source.access_mode === "manual" ? "Ручной источник" : source.last_error ? "Приостановлен после ошибки" : "Автопроверка приостановлена";
   if (source.last_error) return "Ошибка последней проверки";
   if (source.last_success_at) return "Последняя проверка успешна";
   return "Ожидает первой проверки";
