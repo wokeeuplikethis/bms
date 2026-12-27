@@ -31,10 +31,10 @@ async function syncNow() {
     const result = await api.syncLegislation();
     const rows = result.results;
     const created = rows.reduce((sum, item) => sum + (item.items_created ?? 0), 0);
-    const failed = rows.filter((item) => item.status !== "success").length;
-    syncMessage.value = failed
-      ? `Проверка завершена. Новых публикаций: ${created}. Источников с ошибками: ${failed}.`
-      : `Проверка завершена. Новых публикаций: ${created}.`;
+    const failed = rows.filter((item) => item.status !== "success");
+    syncMessage.value = failed.length
+      ? `Проверка завершена. Новых публикаций: ${created}. Ошибок: ${failed.length}. ${failed.map(item => item.error || item.source).join("; ")}`
+      : `Проверка завершена. Новых публикаций: ${created}. Всего проверено источников: ${rows.length}.`;
     await load();
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Ошибка синхронизации";
@@ -44,7 +44,27 @@ async function syncNow() {
 }
 
 function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Дата не указана";
+  return value ? new Date(value).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Пока не было";
+}
+function sourceState(source: LawSource) {
+  if (!source.is_enabled) return "Ручной источник";
+  if (source.last_error) return "Ошибка последней проверки";
+  if (source.last_success_at) return "Последняя проверка успешна";
+  return "Ожидает первой проверки";
+}
+function sourceStateClass(source: LawSource) {
+  if (!source.is_enabled || !source.last_success_at) return "";
+  return source.last_error ? "failed" : "ok";
+}
+function intervalLabel(minutes: number) {
+  if (minutes < 60) return `примерно раз в ${minutes} мин.`;
+  const hours = minutes / 60;
+  return Number.isInteger(hours) ? `примерно раз в ${hours} ч.` : `примерно раз в ${minutes} мин.`;
+}
+function publicationLabel(document: LegalDocument) {
+  if (document.document_type === "official_news") return "Новость ведомства";
+  if (document.document_type === "normative_acts") return "Нормативный акт · статус требует проверки";
+  return "Материал источника";
 }
 
 onMounted(load);
@@ -57,40 +77,55 @@ onMounted(load);
         <p class="eyebrow">ПРАВОВОЙ МОНИТОРИНГ</p>
         <h2>Источники и публикации</h2>
       </div>
-      <button class="primary-button compact" :disabled="syncing" @click="syncNow">
-        {{ syncing ? "Проверяем…" : "Проверить источники" }}
+      <button class="primary-button compact" :disabled="syncing || loading" @click="syncNow">
+        {{ syncing ? "Проверяем…" : "Проверить сейчас" }}
       </button>
     </div>
 
-    <p class="muted legislation-note">Публикации ведомств и нормативные акты учитываются раздельно. Новость не считается обязательным требованием.</p>
-    <p v-if="syncMessage" class="success">{{ syncMessage }}</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <div class="how-it-works panel">
+      <div class="how-title">Как это работает</div>
+      <div class="how-steps">
+        <div><span class="step-number">01</span><p><strong>Источник</strong><br>Система получает ленту официального ведомства по разрешённому адресу.</p></div>
+        <div><span class="step-number">02</span><p><strong>Проверка</strong><br>Автоматически — по расписанию источника. Кнопка выше запускает проверку вручную.</p></div>
+        <div><span class="step-number">03</span><p><strong>Публикация</strong><br>Новые записи сохраняются один раз и появляются ниже со ссылкой на первоисточник.</p></div>
+      </div>
+      <p class="how-limit">Важно: сейчас BMS собирает заголовки и краткие описания. Полный текст НПА, сравнение редакций и оценка влияния на конкретный бизнес — следующие этапы разработки.</p>
+    </div>
 
+    <p v-if="syncMessage" class="success sync-feedback">{{ syncMessage }}</p>
+    <p v-if="error" class="error sync-feedback">{{ error }}</p>
+
+    <div class="section-heading source-section-heading">
+      <h3>Подключённые источники</h3>
+      <span class="count">{{ sources.length }}</span>
+    </div>
     <div v-if="loading" class="panel muted loading-state">Загрузка источников…</div>
     <div v-else class="source-grid">
       <article v-for="source in sources" :key="source.id" class="panel source-card">
         <div class="source-top">
-          <span class="source-dot" :class="{ enabled: source.is_enabled }"></span>
+          <span class="source-dot" :class="{ enabled: source.is_enabled, failed: !!source.last_error }"></span>
           <span class="source-kind">{{ source.content_class === "official_news" ? "ОФИЦИАЛЬНЫЕ НОВОСТИ" : "НОРМАТИВНЫЕ АКТЫ" }}</span>
-          <span class="source-state">{{ source.is_enabled ? "Подключён" : "Ожидает интеграции" }}</span>
+          <span class="source-state" :class="sourceStateClass(source)">{{ sourceState(source) }}</span>
         </div>
         <h3>{{ source.name }}</h3>
-        <p class="muted">{{ source.owner }}</p>
+        <p class="muted source-owner">{{ source.owner }}</p>
         <div class="source-meta">
-          <span>Последняя проверка: {{ formatDate(source.last_checked_at) }}</span>
-          <span v-if="source.last_error" class="error">{{ source.last_error }}</span>
+          <div><span>Автопроверка</span><strong>{{ source.is_enabled ? intervalLabel(source.polling_interval_minutes) : "Не настроена" }}</strong></div>
+          <div><span>Последняя успешная</span><strong>{{ formatDate(source.last_success_at) }}</strong></div>
+          <div><span>Последняя попытка</span><strong>{{ formatDate(source.last_checked_at) }}</strong></div>
         </div>
+        <p v-if="source.last_error" class="source-error">{{ source.last_error }}</p>
         <a :href="source.website_url" target="_blank" rel="noopener noreferrer">Открыть первоисточник ↗</a>
       </article>
     </div>
 
     <div class="section-heading documents-heading">
-      <h2>Последние публикации</h2>
+      <div><h3>Последние публикации</h3><p class="muted documents-subtitle">Полученные материалы. Наличие новости само по себе не означает изменение закона.</p></div>
       <span class="count">{{ documents.length }}</span>
     </div>
     <div v-if="!loading && !documents.length" class="panel empty-documents">
-      <strong>Публикаций пока нет</strong>
-      <p class="muted">Нажмите «Проверить источники», чтобы получить первые записи.</p>
+      <strong>Пока нет полученных публикаций</strong>
+      <p class="muted">ФНС настроена как RSS-источник, но последняя попытка BMS не смогла извлечь записи из ответа ленты. Портал правовой информации добавлен в список, однако автоматический сбор для него ещё не включён.</p>
     </div>
     <div v-else class="document-list">
       <article v-for="document in documents" :key="document.id" class="panel document-card">
@@ -100,7 +135,7 @@ onMounted(load);
         </div>
         <h3><a :href="document.document_url" target="_blank" rel="noopener noreferrer">{{ document.title }}</a></h3>
         <p v-if="document.summary" class="muted">{{ document.summary }}</p>
-        <span class="document-class">{{ document.legal_status === "informational" ? "Информационная публикация · не нормативный акт" : "Статус требует проверки" }}</span>
+        <span class="document-class">{{ publicationLabel(document) }}</span>
       </article>
     </div>
   </section>
@@ -110,28 +145,52 @@ onMounted(load);
 .legislation-panel { margin-top:28px; }
 .legislation-heading { align-items:center; }
 .legislation-heading h2 { margin:0; }
-.legislation-note { margin:10px 0 18px; max-width:760px; }
+.how-it-works { padding:18px 20px; margin:14px 0 22px; }
+.how-title { font-size:13px; font-weight:700; margin-bottom:13px; }
+.how-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.how-steps>div { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+.step-number { flex:0 0 auto; font-size:10px; font-weight:750; color:var(--muted); padding-top:2px; }
+.how-steps p { margin:0; font-size:12px; line-height:1.55; color:var(--muted); }
+.how-steps strong { color:var(--text); }
+.how-limit { border-top:1px solid var(--line); padding-top:12px; margin:14px 0 0; color:var(--muted); font-size:11px; line-height:1.5; }
+.sync-feedback { margin:10px 0; font-size:12px; }
+.source-section-heading { margin:0 0 12px; }
+.source-section-heading h3,.documents-heading h3 { margin:0; font-size:14px; }
 .source-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .source-card { padding:18px; min-width:0; }
-.source-top,.source-meta,.document-meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.source-top,.document-meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .source-top { margin-bottom:12px; }
-.source-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
-.source-dot.enabled { background:#35b779; }
-.source-kind,.document-class { font-size:10px; letter-spacing:.06em; color:var(--muted); }
-.source-state { margin-left:auto; font-size:11px; color:var(--muted); }
-.source-card h3 { margin:0 0 5px; font-size:16px; }
-.source-card p { margin:0 0 12px; font-size:13px; }
-.source-meta { flex-direction:column; align-items:flex-start; font-size:11px; color:var(--muted); margin-bottom:12px; }
+.source-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex:0 0 auto; }
+.source-dot.enabled { background:#d3a54c; }
+.source-dot.failed { background:#e16f6f; }
+.source-kind,.document-class { font-size:10px; letter-spacing:.045em; color:var(--muted); }
+.source-state { margin-left:auto; font-size:10px; color:var(--muted); }
+.source-state.ok { color:#35b779; }
+.source-state.failed { color:#e16f6f; }
+.source-card h3 { margin:0 0 5px; font-size:15px; line-height:1.4; }
+.source-owner { margin:0 0 14px; font-size:12px; }
+.source-meta { display:grid; gap:8px; margin-bottom:12px; }
+.source-meta>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:11px; }
+.source-meta span { color:var(--muted); }
+.source-meta strong { text-align:right; font-size:11px; font-weight:550; }
+.source-error { padding:9px 10px; margin:0 0 12px; border-radius:8px; background:#e16f6f12; color:#e88a8a; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
 .source-card a,.document-card h3 a { color:inherit; text-decoration:none; }
 .source-card a { font-size:12px; }
-.documents-heading { margin:26px 0 12px; }
-.documents-heading h2 { margin:0; }
+.documents-heading { margin:26px 0 12px; justify-content:space-between; }
+.documents-heading h3 { margin:0; }
+.documents-subtitle { margin:4px 0 0; font-size:11px; }
 .document-list { display:grid; gap:10px; }
 .document-card { padding:16px 18px; }
 .document-meta { justify-content:space-between; color:var(--muted); font-size:11px; }
-.document-card h3 { font-size:15px; line-height:1.45; margin:9px 0 5px; }
-.document-card p { font-size:13px; margin:0 0 10px; }
+.document-card h3 { font-size:14px; line-height:1.45; margin:9px 0 5px; }
+.document-card p { font-size:12px; line-height:1.5; margin:0 0 10px; }
 .empty-documents { padding:20px; }
-.empty-documents p { margin:6px 0 0; }
-@media(max-width:700px) { .source-grid { grid-template-columns:1fr; } .legislation-heading { align-items:flex-start; flex-direction:column; } }
+.empty-documents p { margin:7px 0 0; max-width:780px; font-size:12px; line-height:1.55; }
+@media(max-width:700px) {
+  .source-grid { grid-template-columns:1fr; }
+  .legislation-heading { align-items:flex-start; flex-direction:column; }
+  .legislation-heading .primary-button { width:100%; }
+  .how-steps { grid-template-columns:1fr; gap:12px; }
+  .how-it-works { padding:16px; }
+}
 </style>
