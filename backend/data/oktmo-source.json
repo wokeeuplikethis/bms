@@ -1,10 +1,10 @@
 {
   "source": "https://rosstat.gov.ru/opendata/7708234640-oktmo",
   "parser_version": 4,
-  "source_file": "data-20261001T1110-structure-20260125T0901.csv",
-  "source_updated": "2026-10-01",
-  "synced_at": "2026-12-27T23:20:02.639089+00:00",
-  "records": 13890,
+  "source_file": "data-20270101T0001-structure-20260125T0901.csv",
+  "source_updated": "2027-01-01",
+  "synced_at": "2026-12-29T12:53:54.488829+00:00",
+  "records": 12924,
   "regions": 89,
-  "sha256": "02bd7673d9d058495bafbacd11fed5ad07b3bd1e767cc8f59aa3d4eb45edba35"
+  "sha256": "b6914dd57888d0d34292b696ec25155dacab707797a3b99c90f84edea28120d3"
 }
